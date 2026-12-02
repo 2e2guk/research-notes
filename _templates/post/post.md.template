@@ -4,7 +4,6 @@ title: @@TITLE@@
 description: "이 글에서 답하려는 질문을 한 문장으로 적어 주세요."
 date: @@DATE@@
 published: false
-topic: @@TOPIC@@
 series: @@SERIES@@
 series_order: @@ORDER@@
 tags: @@TAGS@@
@@ -28,6 +27,8 @@ toc:
 ## 남은 질문
 
 {% comment %}
+tags에는 여러 태그를 넣을 수 있습니다. 예: [benchmark, architecture, transformer]
+같은 글이 각 태그의 목록에 표시됩니다. 시리즈 안에서는 series_order의 숫자순으로 읽습니다.
 필요 없는 소제목은 지워도 됩니다. 아래 예시는 실제 파일을 넣은 뒤 본문으로 옮겨 사용하세요.
 
 images/architecture.png를 넣고 그림을 표시하려면:

@@ -5,10 +5,16 @@
 
 <nav class="reading-topics" aria-label="주제별 목차">
 {% for topic in site.data.topics %}
-  {% assign topic_posts = site.posts | where: 'topic', topic.id %}
+  {% assign topic_posts = '' | split: ',' %}
+  {% for entry in site.posts %}
+    {% if entry.tags contains topic.id or entry.topic == topic.id %}
+      {% assign topic_posts = topic_posts | push: entry %}
+    {% endif %}
+  {% endfor %}
   <a class="reading-topic-card" href="#topic-{{ topic.id }}">
     <span class="reading-count">{{ topic_posts.size }}편의 기록</span>
     <span class="reading-topic-title">{{ topic.title | escape }}</span>
+    <span class="reading-topic-tag">#{{ topic.id | escape }}</span>
     <span class="reading-topic-description">{{ topic.description | escape }}</span>
   </a>
 {% endfor %}
@@ -16,7 +22,12 @@
 
 <div class="reading-outline">
 {% for topic in site.data.topics %}
-  {% assign topic_posts = site.posts | where: 'topic', topic.id %}
+  {% assign topic_posts = '' | split: ',' %}
+  {% for entry in site.posts %}
+    {% if entry.tags contains topic.id or entry.topic == topic.id %}
+      {% assign topic_posts = topic_posts | push: entry %}
+    {% endif %}
+  {% endfor %}
   <section class="reading-topic-section" id="topic-{{ topic.id }}" data-topic="{{ topic.id }}">
     <div class="reading-topic-heading">
       <h2>{{ topic.title | escape }}</h2>
@@ -30,10 +41,16 @@
   </section>
 {% endfor %}
 
-{% assign topic_ids = site.data.topics | map: 'id' %}
 {% assign other_posts = '' | split: ',' %}
 {% for entry in site.posts %}
-  {% unless topic_ids contains entry.topic %}
+  {% assign has_topic = false %}
+  {% for topic in site.data.topics %}
+    {% if entry.tags contains topic.id or entry.topic == topic.id %}
+      {% assign has_topic = true %}
+      {% break %}
+    {% endif %}
+  {% endfor %}
+  {% unless has_topic %}
     {% assign other_posts = other_posts | push: entry %}
   {% endunless %}
 {% endfor %}

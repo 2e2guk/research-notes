@@ -1,0 +1,19 @@
+---
+layout: default
+---
+<link rel="stylesheet" href="{{ '/assets/css/reading.css' | relative_url }}">
+<article class="reading-hub">
+  <header class="reading-header">
+    <p class="reading-eyebrow">RESEARCH NOTES</p>
+    <h1>#{{ page.title | escape }}</h1>
+    <p class="reading-intro">이 태그의 글 {{ page.documents.size }}편을 시리즈와 읽는 순서로 모았습니다.</p>
+  </header>
+  <nav class="reading-quicklinks" aria-label="기록 탐색">
+    <a href="{{ '/tags/' | relative_url }}">모든 태그</a>
+    <a href="{{ '/' | relative_url }}">주제별 목차</a>
+    <a href="{{ '/blog/' | relative_url }}">전체 글</a>
+  </nav>
+  <section class="reading-tag-posts" data-tag="{{ page.title | escape }}">
+    {% include reading_series.liquid posts=page.documents %}
+  </section>
+</article>

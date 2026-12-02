@@ -20,7 +20,7 @@
 | 기존 방식의 글 초안 | `_drafts/paper-review.md` (계속 사용 가능) |
 | 공용 그림·PDF | `assets/img/`, `assets/pdf/` |
 | 사이트 설정 | `_config.yml` |
-| 주제 이름·설명·순서 | `_data/topics.yml` |
+| 홈의 대표 태그·설명·목차 순서 | `_data/topics.yml` |
 
 기본 검색은 제목과 글의 짧은 설명을 대상으로 합니다. 라이트/다크 전환, 수식과 클릭 이미지 확대 기능을 활성화했습니다.
 기존 `_posts/YYYY-MM-DD-title.md` 글도 그대로 지원합니다. 새 글에는 아래의 폴더별 작성 방식을 권장합니다.
@@ -38,8 +38,8 @@ python3 scripts/new_post.py
 ```sh
 python3 scripts/new_post.py openvla-action-token \
   --title "OpenVLA의 Action Token 이해하기" \
-  --topic vla --series "OpenVLA 읽기" --order 20 \
-  --tag OpenVLA --tag "행동 표현"
+  --series "OpenVLA 읽기" --order 20 \
+  --tag vla --tag architecture --tag openvla --tag "행동 표현"
 ```
 
 날짜는 한국 시간의 오늘 날짜입니다. `--date 2026-12-02`처럼 직접 지정할 수도 있습니다. 위 예시를 2026년 12월 2일에 실행하면 다음 구조가 생깁니다.
@@ -54,7 +54,7 @@ _posts/2026-12-02-openvla-action-token/
 
 스크립트는 `_templates/post/`를 복사해 파일과 폴더를 만듭니다. 기존 글을 덮어쓰거나 GitHub에 업로드하지 않습니다. 기본 본문을 바꾸고 싶으면 `_templates/post/post.md.template`를 수정하세요. 새로 생성하는 글부터 적용되고 기존 글은 바뀌지 않습니다.
 
-1. 생성된 `.md` 파일의 본문과 맨 위 설정을 수정합니다. 기본 주제는 `vla`이고, 시리즈와 순서를 생략하면 개별 기록이 됩니다.
+1. 생성된 `.md` 파일의 본문과 맨 위 설정을 수정합니다. `tags`에 관련 주제를 여러 개 적습니다. 태그는 기본값이 없으며, 시리즈와 순서를 생략하면 개별 기록이 됩니다.
 2. 같은 폴더의 `images/`, `code/`, `files/`에 필요한 자료를 넣습니다. 자료는 폴더에 넣는 것만으로 본문에 표시되지 않으며 아래처럼 삽입하거나 링크해야 합니다. 코드 파일은 첨부파일로 제공되며 서버에서 실행되지 않습니다.
 3. 새 글은 `published: false`인 초안입니다. 준비되면 **본문 맨 위에서 `published: true`로 변경**합니다. 폴더를 옮길 필요는 없습니다.
 4. 글 폴더를 GitHub `main`에 저장하면 자동 배포됩니다. 스크립트 실행만으로 게시되지는 않습니다.
@@ -92,7 +92,7 @@ action_tokens = action_tokenizer(action)
 
 ## 주제별 목차와 읽는 순서
 
-첫 화면(`/`)은 주제별 목차입니다. `태그`는 주제에 관계없이 같은 태그의 글을 모으며, `전체 글`(`/blog/`)은 게시 날짜순의 보조 목록입니다. 소개는 `/about/`, CV는 `/cv/`에 있습니다.
+첫 화면(`/`)은 대표 태그를 주제로 삼은 목차입니다. **한 글에 여러 태그를 달면 각각의 목차와 태그별 목록에 모두 표시됩니다.** 글 파일과 주소는 하나이며 복사본을 만들지 않습니다. `태그`(`/tags/`)에는 사용한 모든 태그가 모이고, `전체 글`(`/blog/`)은 게시 날짜순의 보조 목록입니다. 소개는 `/about/`, CV는 `/cv/`에 있습니다.
 
 글 파일 맨 위의 `---` 사이에 다음처럼 적습니다. 아래 예시는 사용법이며 공개 글이 아닙니다.
 
@@ -101,21 +101,44 @@ action_tokens = action_tokenizer(action)
 layout: post
 title: "OpenVLA의 행동 표현 이해하기"
 description: "연속 행동을 action token으로 바꾸는 과정을 정리합니다."
-topic: vla
 series: OpenVLA 읽기
 series_order: 20
-tags: [VLA, 행동표현, 모방학습]
+tags: [vla, architecture, openvla, 행동표현, 모방학습]
 toc:
   sidebar: right
 ---
 ```
 
-- **주제**: `topic`에 `_data/topics.yml`의 `id`를 적습니다. 현재 `vla`, `tactile`, `interpretability`가 있습니다. 새 주제는 이 파일에 항목을 추가하면 됩니다. 배열의 위아래 순서가 홈의 주제 순서입니다.
-- **시리즈**: 같은 주제 안에서 `series` 이름이 같으면 하나로 묶입니다. 별도의 시리즈 등록은 필요 없습니다. 띄어쓰기를 포함해 같은 이름을 사용하세요. 시리즈 묶음끼리는 이름순으로 표시됩니다.
+- **홈의 대표 주제**: `vla`, `tactile`, `interpretability`, `architecture`, `dataset`, `benchmark` 태그를 목차로 보여 줍니다. `_data/topics.yml`에서 추가·삭제하거나 순서를 바꿀 수 있습니다. 글의 `tags`에 해당 `id`를 넣으면 그 목차에 나타납니다.
+- **시리즈**: 각 주제·태그 목록에서 `series` 이름이 같은 글끼리 묶입니다. 별도의 시리즈 등록은 필요 없습니다. 띄어쓰기를 포함해 같은 이름을 사용하세요. 시리즈 묶음끼리는 이름순으로 표시됩니다. 특정 태그의 목록에서는 그 태그가 달린 시리즈 글만 보입니다.
 - **읽는 순서**: `series_order`에는 따옴표 없는 숫자를 적습니다. 작은 숫자가 먼저 보입니다. `10, 20, 30`처럼 간격을 두면 나중에 `15`를 넣기 쉽습니다. 같은 시리즈에서 순서 번호를 중복하지 않는 것을 권장합니다.
 - **번호를 생략한 글**: 같은 시리즈의 번호 있는 글 다음에 놓입니다. 게시 날짜는 순서 지정과 별개로 유지됩니다.
-- **시리즈를 생략한 글**: 그 주제의 ‘개별 기록’으로 모입니다. 주제를 생략했거나 등록되지 않은 `topic`을 적은 글은 ‘그 밖의 기록’에 남아 있어 사라지지 않습니다.
-- **태그**: `tags`에 여러 값을 적으면 태그 목록과 각 태그의 글 목록이 자동 생성됩니다. 한글과 띄어쓰기도 사용할 수 있습니다. 같은 개념은 같은 표기로 유지하세요.
+- **시리즈를 생략한 글**: 그 주제·태그의 ‘개별 기록’으로 모입니다. 홈의 대표 주제에 해당하지 않는 글은 ‘그 밖의 기록’에 남아 있습니다.
+- **자유로운 태그**: `transformer`, `clip`, `representation-learning` 등 새 태그는 글에 적기만 하면 목록이 자동 생성됩니다. 홈 목차에 등록할 필요는 없습니다. 한글과 띄어쓰기도 사용할 수 있습니다. 영어는 소문자와 하이픈으로 표기를 통일하세요. `VLA`와 `vla`처럼 같은 주소로 바뀌는 표기는 섞지 마세요.
+- **기존 글 호환**: 기존 `topic: vla` 같은 값은 계속 홈 분류에 사용됩니다. 새 글에는 `topic`을 적지 않아도 됩니다. 기존 생성 명령의 `--topic vla`는 이제 `vla` 태그를 추가합니다.
+
+### 하나의 논문을 여러 주제에서 찾기
+
+예를 들어 모델 구조와 평가 방법을 함께 정리한 글은 다음처럼 설정합니다.
+
+```yaml
+tags: [benchmark, architecture, transformer]
+series: Transformer 읽기
+series_order: 20
+```
+
+이 글은 홈의 **모델 아키텍처**와 **벤치마크와 평가** 목차에 모두 나타납니다. `/tags/`에서도 `benchmark`, `architecture`, `transformer` 각각을 눌러 같은 글을 찾을 수 있습니다. 각 태그 안의 시리즈 순서는 `series_order`를 따릅니다.
+
+새 폴더를 만들 때도 한 번에 지정할 수 있습니다.
+
+```sh
+python3 scripts/new_post.py transformer-review \
+  --title "Transformer 논문 읽기" \
+  --series "Transformer 읽기" --order 20 \
+  --tag benchmark --tag architecture --tag transformer
+```
+
+태그 목록에는 **공개한 글에 사용된 태그만** 나타납니다. 아직 글이 없는 홈의 주제 카드는 빈 목차로 이동하며, 없는 태그 페이지로 연결하지 않습니다.
 
 순서 변경은 글의 `series_order` 숫자를 수정하고 저장하면 됩니다. 파일 이름의 날짜나 실제 작성 날짜를 바꿀 필요가 없습니다. 드래그해서 순서를 바꾸는 관리 화면은 없습니다.
 

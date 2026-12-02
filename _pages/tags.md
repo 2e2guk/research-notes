@@ -3,7 +3,7 @@ layout: reading
 permalink: /tags/
 title: 태그
 heading: 태그로 찾아보기
-description: 같은 개념을 다룬 논문과 설명을 함께 찾아보세요.
+description: 한 글에 여러 태그를 붙여 주제와 방법을 넘나들며 읽습니다. 각 태그에서 관련 글을 시리즈 순서대로 찾아보세요.
 nav: true
 nav_order: 1
 ---

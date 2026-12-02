@@ -15,6 +15,7 @@ BUNDLE_PATH is set by the caller, an absolute path is recommended.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -170,10 +171,12 @@ def find_tag_link(tags: Node, tag: str) -> Node:
 
 
 def create_bundle(source: Path, slug: str, date: str, title: str,
-                  tags: list[str]) -> tuple[Path, list[str]]:
+                  tags: list[str], topic: str | None = None) -> tuple[Path, list[str]]:
     command = [sys.executable, str(source / "scripts" / "new_post.py"), slug,
-               "--title", title, "--date", date, "--topic", "vla",
+               "--title", title, "--date", date,
                "--series", SERIES, "--order", "10", "--source-root", str(source)]
+    if topic is not None:
+        command.extend(["--topic", topic])
     for tag in tags:
         command.extend(["--tag", tag])
     subprocess.run(command, cwd=source, check=True, capture_output=True, text=True)
@@ -184,6 +187,14 @@ def create_bundle(source: Path, slug: str, date: str, title: str,
     require(content.startswith("---\n"), "Scaffold post must start with YAML front matter")
     require(re.search(r"(?m)^published:\s*false\s*$", content) is not None,
             "New posts must default to published: false")
+    tag_line = re.search(r"(?m)^tags:\s*(\[.*\])\s*$", content)
+    require(tag_line is not None, "Scaffold must write its tags as a YAML-compatible JSON list")
+    saved_tags = json.loads(tag_line.group(1))
+    expected_tags = set(tags) | ({topic} if topic else set())
+    require(set(saved_tags) == expected_tags and len(saved_tags) == len(expected_tags),
+            f"Scaffold must preserve and deduplicate requested tags: {saved_tags!r}")
+    require(re.search(r"(?m)^topic:", content) is None,
+            "New posts must use tags without requiring a single topic")
     for bucket in ("images", "code", "files"):
         require((bundle / bucket / ".gitkeep").is_file(),
                 f"Scaffold did not preserve the empty {bucket}/ directory")
@@ -199,8 +210,8 @@ def add_fixtures(source: Path) -> BundleFixtures:
     # A is newest and B oldest: neither descending date nor string sorting can
     # accidentally satisfy the required B(2), A(10), C(no order) sequence.
     fixtures = [
-        ("B", "2001-01-01", "vla", SERIES, 2, ["policy"]),
-        ("C", "2001-01-03", "vla", SERIES, None, ["행동 토큰"]),
+        ("B", "2001-01-01", "vla", SERIES, 2, ["vla", "architecture", "benchmark", "policy"]),
+        ("C", "2001-01-03", "vla", SERIES, None, ["architecture", "benchmark", "행동 토큰"]),
         ("D", "2001-01-02", "tactile", "새 촉각 시리즈", 1, ["촉각"]),
         ("E", "2001-01-04", None, None, None, ["policy", "촉각"]),
     ]
@@ -208,7 +219,7 @@ def add_fixtures(source: Path) -> BundleFixtures:
     posts.mkdir(exist_ok=True)
 
     bundle, command = create_bundle(source, f"{FIXTURE_SLUG}-a", "2001-01-05",
-                                    f"{MARKER}A", ["policy", "행동 토큰"])
+                                    f"{MARKER}A", ["vla", "architecture", "benchmark", "policy", "행동 토큰", "benchmark"])
     post = bundle / f"{bundle.name}.md"
     content = post.read_text(encoding="utf-8")
     content, replacements = re.subn(r"(?m)^published:\s*false\s*$", "published: true", content, count=1)
@@ -248,10 +259,10 @@ def add_fixtures(source: Path) -> BundleFixtures:
             "A duplicate new_post.py invocation changed an existing post or asset")
 
     draft, _ = create_bundle(source, f"{FIXTURE_SLUG}-draft", "2001-01-07",
-                             f"{MARKER}DRAFT", ["policy"])
+                             f"{MARKER}DRAFT", ["policy"], topic="vla")
     for relative, contents in assets.items():
         (draft / relative).write_bytes(contents.replace(MARKER.encode(), f"{MARKER}DRAFT_".encode()))
-    print("PASS: scaffold bundle structure, draft default, and duplicate protection")
+    print("PASS: tag-only scaffold, repeated tags, legacy --topic alias, draft default, and duplicate protection")
 
     for key, date, topic, series, order, tags in fixtures:
         lines = ["---", "layout: post", f'title: "{MARKER}{key}"',
@@ -281,19 +292,39 @@ def check_rendered_navigation(output: Path, baseurl: str) -> None:
             f"Series order must be B(2), A(10), C(missing), got {reading_order(series)}")
     require(fixture_links(vla) == {"A", "B", "C"}, "VLA topic fixture membership is incorrect")
     require(fixture_links(tactile) == {"D"}, "Tactile topic fixture membership is incorrect")
-    require(fixture_links(other) == {"E"}, "The post without a topic must appear in other")
+    require(fixture_links(other) == {"E"},
+            "A post with only undeclared tags must appear in other; tagged topic posts must not")
     free_series = one_section(tactile, "data-series", "새 촉각 시리즈")
     require(reading_order(free_series) == ["D"], "A new, undeclared series must render its post")
-    print("PASS: numeric series order, missing order, topic membership, and undeclared series")
+    # B matches both its old topic field and its vla tag, but must occur only once.
+    require(reading_order(vla).count("B") == 1,
+            "A post matching both legacy topic and tag was duplicated")
+    print("PASS: numeric series order, missing order, legacy topic compatibility, and undeclared series")
 
     tags = read_document(output / "tags" / "index.html")
-    expected = {"policy": {"A", "B", "E"}, "행동 토큰": {"A", "C"}, "촉각": {"D", "E"}}
+    expected = {"policy": {"A", "B", "E"}, "행동 토큰": {"A", "C"}, "촉각": {"D", "E"},
+                "architecture": {"A", "B", "C"}, "benchmark": {"A", "B", "C"}}
     for tag, ids in expected.items():
         href = find_tag_link(tags, tag).attrs.get("href", "")
         archive = read_document(target_file(output, href, baseurl))
         found = fixture_links(archive)
         require(found == ids, f"Tag {tag!r}: expected fixture links {sorted(ids)}, got {sorted(found)}")
+        if tag in {"architecture", "benchmark"}:
+            topic = one_section(home, "data-topic", tag)
+            require(fixture_links(topic) == ids,
+                    f"Featured tag {tag!r} must contain the same posts as its archive")
+            for label, listing in (("home", topic), ("archive", archive)):
+                ordered_series = one_section(listing, "data-series", SERIES)
+                require(reading_order(ordered_series) == ["B", "A", "C"],
+                        f"{tag!r} {label}: series must be B(2), A(10), C(missing) exactly once")
+                links = [node for node in listing.descendants()
+                         if node.tag == "a" and "data-post-link" in node.attrs
+                         and fixture_id(node.attrs.get("href", "")) == "A"]
+                require(len(links) == 1 and links[0].attrs.get("href") == f"{baseurl}/{FIXTURE_ROUTE}/a/",
+                        f"{tag!r} {label}: one shared post URL must appear exactly once")
     print("PASS: multiple tags, Korean tags, and generated native archive destinations")
+    print("PASS: architecture and benchmark share one post URL in both home sections and archives")
+    print("PASS: manual numeric reading order also applies within each tag archive")
 
 
 def check_rendered_bundles(output: Path, baseurl: str, fixtures: BundleFixtures) -> None:

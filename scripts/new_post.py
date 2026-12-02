@@ -25,16 +25,18 @@ def create_post(args: argparse.Namespace) -> Path:
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
         raise ValueError("날짜는 YYYY-MM-DD 형식으로 적어 주세요.")
     topic_ids = re.findall(r"^\s*-\s*id:\s*([a-z0-9-]+)\s*$", (root / "_data/topics.yml").read_text(), re.M)
-    if args.topic not in topic_ids:
+    if args.topic is not None and args.topic not in topic_ids:
         raise ValueError(f"등록된 주제를 골라 주세요: {', '.join(topic_ids)}")
 
     template = root / "_templates/post"
     body = (template / "post.md.template").read_text(encoding="utf-8")
     quoted = lambda value: json.dumps(value, ensure_ascii=False)
     values = {
-        "TITLE": quoted(args.title.strip()), "TOPIC": quoted(args.topic),
+        "TITLE": quoted(args.title.strip()),
         "SERIES": quoted(args.series), "ORDER": "null" if args.order is None else str(args.order),
-        "TAGS": quoted(list(dict.fromkeys(tag.strip() for tag in args.tag if tag.strip()))),
+        "TAGS": quoted(list(dict.fromkeys(
+            tag.strip() for tag in ([args.topic] if args.topic else []) + args.tag if tag.strip()
+        ))),
         "DATE": quoted(f"{args.date} 00:00:00 +0900"),
     }
     for key, value in values.items():
@@ -62,7 +64,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("slug", nargs="?", help="짧은 영문 폴더 이름. 예: openvla-action-token")
     parser.add_argument("--title", help="화면에 표시할 글 제목")
-    parser.add_argument("--topic", default="vla", help="큰 주제 ID (기본: vla)")
+    parser.add_argument("--topic", help="기존 명령 호환: 대표 주제 ID를 태그에 추가 (생략 가능)")
     parser.add_argument("--series", default="", help="시리즈 이름 (생략하면 개별 기록)")
     parser.add_argument("--order", type=int, help="시리즈 안에서 읽는 순서")
     parser.add_argument("--tag", action="append", default=[], help="태그. 여러 번 지정 가능")

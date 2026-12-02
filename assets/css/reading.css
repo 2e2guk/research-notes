@@ -11,6 +11,7 @@
 .reading-topic-card { display: flex; flex-direction: column; gap: .8rem; padding: 1.4rem; border: 1px solid var(--global-divider-color, #ddd); border-top: 3px solid var(--global-theme-color); border-radius: .65rem; color: var(--global-text-color); transition: border-color .15s ease, background .15s ease; }
 .reading-topic-card:hover { color: var(--global-text-color); border-color: var(--global-theme-color); background: color-mix(in srgb, var(--global-theme-color) 5%, transparent); text-decoration: none; }
 .reading-topic-title { font-size: 1.2rem; line-height: 1.5; font-weight: 650; word-break: keep-all; overflow-wrap: anywhere; }
+.reading-topic-tag { font-size: .875rem; color: var(--global-theme-color); overflow-wrap: anywhere; }
 .reading-topic-description { font-size: 1rem; line-height: 1.8; color: var(--reading-muted); word-break: keep-all; overflow-wrap: anywhere; }
 .reading-count { flex-shrink: 0; color: var(--reading-muted); font-size: .875rem; font-weight: 400; }
 .reading-topic-section { border-top: 1px solid var(--global-divider-color, #ddd); padding-top: 1.6rem; margin-top: 2.2rem; scroll-margin-top: 6rem; }
