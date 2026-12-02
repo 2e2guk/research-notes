@@ -1,0 +1,44 @@
+---
+layout: post
+title: @@TITLE@@
+description: "이 글에서 답하려는 질문을 한 문장으로 적어 주세요."
+date: @@DATE@@
+published: false
+topic: @@TOPIC@@
+series: @@SERIES@@
+series_order: @@ORDER@@
+tags: @@TAGS@@
+related_posts: false
+toc:
+  sidebar: right
+---
+
+## 이 글에서 답하려는 질문
+
+## 논문 정보
+
+- 논문:
+- 저자 / 발표:
+- 원문 / 코드:
+
+## 핵심 주장과 근거
+
+## 내가 이해한 내용
+
+## 남은 질문
+
+{% comment %}
+필요 없는 소제목은 지워도 됩니다. 아래 예시는 실제 파일을 넣은 뒤 본문으로 옮겨 사용하세요.
+
+images/architecture.png를 넣고 그림을 표시하려면:
+{% include post_image.liquid file="architecture.png" alt="모델 구조" caption="그림 설명과 출처" %}
+
+code/example.py 파일을 내려받는 링크:
+[예제 코드]({{ page.asset_dir | append: '/code/example.py' | relative_url }})
+
+files/notes.pdf 파일을 여는 링크:
+[첨부 PDF]({{ page.asset_dir | append: '/files/notes.pdf' | relative_url }})
+
+수식 예시:
+$$ L = -\log p_\theta(a \mid o, \ell) $$
+{% endcomment %}

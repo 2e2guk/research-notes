@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check rendered reading navigation without adding posts to the real site.
 
-Default: copy the site into a TemporaryDirectory, add five fixture posts, run
-the caller's ``bundle exec jekyll build``, and inspect the generated HTML.
+Default: copy the site into a TemporaryDirectory, add five published fixture
+posts and a draft bundle, run the caller's ``bundle exec jekyll build``, and
+inspect the generated HTML and copied post assets.
 
 After a separate production build, run:
     python3 scripts/check_reading_navigation.py --production-dir _site
@@ -15,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -28,6 +28,7 @@ from urllib.parse import unquote, urlsplit
 
 MARKER = "READING_NAVIGATION_FIXTURE_"
 FIXTURE_ROUTE = "__reading-navigation-fixture__"
+FIXTURE_SLUG = "reading-navigation-fixture"
 SERIES = "OpenVLA 읽기"
 COPY_EXCLUDES = {
     ".git", ".bundle", ".jekyll-cache", ".jekyll-metadata", ".sass-cache",
@@ -37,6 +38,17 @@ VOID_TAGS = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
     "meta", "param", "source", "track", "wbr",
 }
+TEXT_SUFFIXES = {
+    ".html", ".htm", ".json", ".xml", ".js", ".txt", ".rss", ".atom",
+    ".webmanifest", ".md", ".py", ".svg",
+}
+
+
+@dataclass
+class BundleFixtures:
+    published_name: str
+    draft_name: str
+    assets: dict[str, bytes]
 
 
 @dataclass
@@ -130,14 +142,6 @@ def reading_order(root: Node) -> list[str]:
     return result
 
 
-def baseurl_from_config(source: Path) -> str:
-    for line in (source / "_config.yml").read_text(encoding="utf-8").splitlines():
-        if re.match(r"^baseurl\s*:", line):
-            parts = shlex.split(line.split(":", 1)[1], comments=True)
-            return (parts[0] if parts else "").rstrip("/")
-    return ""
-
-
 def target_file(output: Path, href: str, baseurl: str) -> Path:
     """Map a rendered absolute/site-relative archive URL to its output file."""
     path = unquote(urlsplit(href).path)
@@ -165,11 +169,36 @@ def find_tag_link(tags: Node, tag: str) -> Node:
     return matches[0]
 
 
-def add_fixtures(source: Path) -> None:
+def create_bundle(source: Path, slug: str, date: str, title: str,
+                  tags: list[str]) -> tuple[Path, list[str]]:
+    command = [sys.executable, str(source / "scripts" / "new_post.py"), slug,
+               "--title", title, "--date", date, "--topic", "vla",
+               "--series", SERIES, "--order", "10", "--source-root", str(source)]
+    for tag in tags:
+        command.extend(["--tag", tag])
+    subprocess.run(command, cwd=source, check=True, capture_output=True, text=True)
+    bundle = source / "_posts" / f"{date}-{slug}"
+    post = bundle / f"{bundle.name}.md"
+    require(post.is_file(), f"new_post.py did not create the bundle Markdown: {post}")
+    content = post.read_text(encoding="utf-8")
+    require(content.startswith("---\n"), "Scaffold post must start with YAML front matter")
+    require(re.search(r"(?m)^published:\s*false\s*$", content) is not None,
+            "New posts must default to published: false")
+    for bucket in ("images", "code", "files"):
+        require((bundle / bucket / ".gitkeep").is_file(),
+                f"Scaffold did not preserve the empty {bucket}/ directory")
+    return bundle, command
+
+
+def bundle_contents(bundle: Path) -> dict[str, bytes]:
+    return {path.relative_to(bundle).as_posix(): path.read_bytes()
+            for path in bundle.rglob("*") if path.is_file()}
+
+
+def add_fixtures(source: Path) -> BundleFixtures:
     # A is newest and B oldest: neither descending date nor string sorting can
     # accidentally satisfy the required B(2), A(10), C(no order) sequence.
     fixtures = [
-        ("A", "2001-01-05", "vla", SERIES, 10, ["policy", "행동 토큰"]),
         ("B", "2001-01-01", "vla", SERIES, 2, ["policy"]),
         ("C", "2001-01-03", "vla", SERIES, None, ["행동 토큰"]),
         ("D", "2001-01-02", "tactile", "새 촉각 시리즈", 1, ["촉각"]),
@@ -177,6 +206,53 @@ def add_fixtures(source: Path) -> None:
     ]
     posts = source / "_posts"
     posts.mkdir(exist_ok=True)
+
+    bundle, command = create_bundle(source, f"{FIXTURE_SLUG}-a", "2001-01-05",
+                                    f"{MARKER}A", ["policy", "행동 토큰"])
+    post = bundle / f"{bundle.name}.md"
+    content = post.read_text(encoding="utf-8")
+    content, replacements = re.subn(r"(?m)^published:\s*false\s*$", "published: true", content, count=1)
+    require(replacements == 1, "Could not publish the temporary fixture A")
+    content = content.replace("---\n", f"---\npermalink: /{FIXTURE_ROUTE}/a/\n", 1)
+    content += (
+        f"\n\n{MARKER}A: temporary navigation and bundle check only.\n\n"
+        '{% include post_image.liquid file="diagram.svg" '
+        f'alt="{MARKER}IMAGE_ALT" caption="{MARKER}IMAGE_CAPTION" %}}\n\n'
+        '[Fixture code]({{ page.asset_dir | append: \'/code/example.py\' | relative_url }})\n\n'
+        '[Fixture notes]({{ page.asset_dir | append: \'/files/2001-01-06-attachment.md\' | relative_url }})\n'
+    )
+    post.write_text(content, encoding="utf-8")
+    assets = {
+        "images/diagram.svg": (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="24">'
+            f'<text x="0" y="18">{MARKER}SVG</text></svg>\n'
+        ).encode(),
+        "code/example.py": (
+            f'# {MARKER}RAW_CODE\n'
+            'template = "{{ page.title }}"\n'
+            'liquid_tag = "{% assign example = 42 %}"\n'
+        ).encode(),
+        "files/2001-01-06-attachment.md": (
+            f'---\ntitle: "{MARKER}ATTACHMENT_NOT_A_POST"\n'
+            'layout: post\npublished: true\n---\n\n'
+            '{{ page.title }} must stay literal in this downloadable Markdown.\n'
+        ).encode(),
+    }
+    for relative, contents in assets.items():
+        (bundle / relative).write_bytes(contents)
+
+    before = bundle_contents(bundle)
+    duplicate = subprocess.run(command, cwd=source, capture_output=True, text=True)
+    require(duplicate.returncode != 0, "new_post.py accepted a duplicate bundle")
+    require(bundle_contents(bundle) == before,
+            "A duplicate new_post.py invocation changed an existing post or asset")
+
+    draft, _ = create_bundle(source, f"{FIXTURE_SLUG}-draft", "2001-01-07",
+                             f"{MARKER}DRAFT", ["policy"])
+    for relative, contents in assets.items():
+        (draft / relative).write_bytes(contents.replace(MARKER.encode(), f"{MARKER}DRAFT_".encode()))
+    print("PASS: scaffold bundle structure, draft default, and duplicate protection")
+
     for key, date, topic, series, order, tags in fixtures:
         lines = ["---", "layout: post", f'title: "{MARKER}{key}"',
                  f"date: {date} 12:00:00 +0000",
@@ -192,6 +268,7 @@ def add_fixtures(source: Path) -> None:
         lines.extend(["---", "", f"{MARKER}{key}: temporary navigation check only.", ""])
         (posts / f"{date}-{FIXTURE_ROUTE}-{key.lower()}.md").write_text(
             "\n".join(lines), encoding="utf-8")
+    return BundleFixtures(bundle.name, draft.name, assets)
 
 
 def check_rendered_navigation(output: Path, baseurl: str) -> None:
@@ -219,6 +296,52 @@ def check_rendered_navigation(output: Path, baseurl: str) -> None:
     print("PASS: multiple tags, Korean tags, and generated native archive destinations")
 
 
+def check_rendered_bundles(output: Path, baseurl: str, fixtures: BundleFixtures) -> None:
+    published = read_document(output / FIXTURE_ROUTE / "a" / "index.html")
+    asset_url = f"{baseurl}/assets/posts/{fixtures.published_name}"
+    image = [node for node in published.descendants()
+             if node.tag == "img" and node.attrs.get("alt") == f"{MARKER}IMAGE_ALT"]
+    require(len(image) == 1, "The image helper must render exactly one fixture image with its alt text")
+    require(image[0].attrs.get("src") == asset_url + "/images/diagram.svg",
+            f"Image helper URL is incorrect or lost baseurl: {image[0].attrs.get('src')!r}")
+    require(f"{MARKER}IMAGE_CAPTION" in published.text(), "The image helper lost the caption")
+    for label, relative in (("Fixture code", "code/example.py"),
+                            ("Fixture notes", "files/2001-01-06-attachment.md")):
+        links = [node for node in published.descendants()
+                 if node.tag == "a" and node.text().strip() == label]
+        require(len(links) == 1, f"Expected one rendered {label!r} attachment link")
+        require(links[0].attrs.get("href") == f"{asset_url}/{relative}",
+                f"{label} URL is incorrect or lost baseurl: {links[0].attrs.get('href')!r}")
+    for relative, contents in fixtures.assets.items():
+        destination = target_file(output, f"{asset_url}/{relative}", baseurl)
+        require(destination.is_file(), f"Published bundle asset is missing: {destination}")
+        require(destination.read_bytes() == contents,
+                f"Bundle asset was processed or changed instead of copied byte-for-byte: {relative}")
+    for bucket in ("images", "code", "files"):
+        require(not (output / "assets" / "posts" / fixtures.published_name / bucket / ".gitkeep").exists(),
+                f"Scaffold placeholder leaked into published {bucket}/ assets")
+
+    failures = []
+    for path in output.rglob("*"):
+        relative = path.relative_to(output).as_posix()
+        if fixtures.draft_name in relative:
+            failures.append(relative)
+        elif path.is_file() and path.suffix.lower() in TEXT_SUFFIXES:
+            contents = path.read_bytes()
+            if f"{MARKER}DRAFT".encode() in contents:
+                failures.append(relative)
+            if (f"{MARKER}ATTACHMENT_NOT_A_POST".encode() in contents
+                    and relative != f"assets/posts/{fixtures.published_name}/files/2001-01-06-attachment.md"):
+                failures.append(relative)
+    require(not failures, "Draft or attachment became a published page/navigation entry: " + ", ".join(failures[:15]))
+    require(not (output / "_templates").exists(), "Authoring templates leaked into the built site")
+    require(not (output / "_includes" / "post_image.liquid").exists(),
+            "The image helper source leaked into the built site")
+    require(not any(output.rglob("post.md.template")), "The post scaffold template was published")
+    print("PASS: image/caption and attachment links retain baseurl; all asset bytes are unchanged")
+    print("PASS: draft pages/assets, dated attachment posts, and scaffold/helper sources remain unpublished")
+
+
 def ignore_copy(_directory, names):
     return [name for name in names if name in COPY_EXCLUDES or name.startswith("_site")]
 
@@ -230,27 +353,33 @@ def check_fixtures(source: Path) -> None:
         fixture_source = temporary / "source"
         output = temporary / "output"
         shutil.copytree(source, fixture_source, ignore=ignore_copy, symlinks=True)
-        add_fixtures(fixture_source)
+        fixtures = add_fixtures(fixture_source)
+        # A nonempty baseurl exposes helper/link bugs that a root-domain site
+        # would conceal. Keep the override outside the copied site source.
+        baseurl = f"/{FIXTURE_ROUTE}"
+        override = temporary / "fixture-config.yml"
+        override.write_text(f'baseurl: "{baseurl}"\n', encoding="utf-8")
         command = ["bundle", "exec", "jekyll", "build", "--source", str(fixture_source),
-                   "--destination", str(output), "--config", str(fixture_source / "_config.yml"), "--trace"]
+                   "--destination", str(output), "--config",
+                   f"{fixture_source / '_config.yml'},{override}", "--trace"]
         print("Building isolated navigation fixtures with the caller's Bundler environment...", flush=True)
         subprocess.run(command, cwd=source, check=True)
-        check_rendered_navigation(output, baseurl_from_config(fixture_source))
+        check_rendered_navigation(output, baseurl)
+        check_rendered_bundles(output, baseurl, fixtures)
     print("PASS: fixture source and output removed; the original site was not changed")
 
 
 def check_production(output: Path) -> None:
     require((output / "index.html").is_file(), f"Production build/index.html is missing: {output}")
-    markers = [MARKER.encode(), FIXTURE_ROUTE.encode()]
+    markers = [MARKER.encode(), FIXTURE_ROUTE.encode(), FIXTURE_SLUG.encode()]
     failures = []
     checked = 0
     # HTML, search data, feeds, sitemap, and other published text assets.
-    suffixes = {".html", ".htm", ".json", ".xml", ".js", ".txt", ".rss", ".atom", ".webmanifest"}
     for path in output.rglob("*"):
         relative = path.relative_to(output).as_posix()
-        if MARKER in relative or FIXTURE_ROUTE in relative:
+        if any(marker.decode() in relative for marker in markers):
             failures.append(relative)
-        elif path.is_file() and path.suffix.lower() in suffixes:
+        elif path.is_file() and path.suffix.lower() in TEXT_SUFFIXES:
             checked += 1
             content = path.read_bytes()
             if any(marker in content for marker in markers):

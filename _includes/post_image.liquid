@@ -1,0 +1,8 @@
+{% assign bundle_image = page.asset_dir | append: '/images/' | append: include.file %}
+{% include figure.liquid
+   path=bundle_image
+   alt=include.alt
+   caption=include.caption
+   zoomable=true
+   avoid_scaling=true
+%}

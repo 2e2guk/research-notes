@@ -242,6 +242,10 @@ exclude:
   - gems/
   - migrations/
   - vendor
+  # Bundle assets are copied by post_bundle_assets.rb, not parsed as dated posts.
+  - "_posts/**/images/**"
+  - "_posts/**/code/**"
+  - "_posts/**/files/**"
 keep_files:
   - CNAME
   - .nojekyll
