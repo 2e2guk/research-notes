@@ -4,4 +4,11 @@ cv:
   social_networks:
     - network: GitHub
       username: 2e2guk
-  sections: {}
+  sections:
+    Education:
+      - institution: 동국대학교
+        area: 컴퓨터AI학부
+        studyType: 학부 재학
+    Experience:
+      - company: 서울시립대학교 VisAGI Lab
+        position: 학부연구생

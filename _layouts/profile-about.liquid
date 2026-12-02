@@ -1,0 +1,27 @@
+---
+layout: default
+---
+<link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}">
+<div class="post profile-about">
+  <header class="post-header">
+    <h1 class="post-title">
+      <span class="font-weight-bold">{{ site.first_name }}</span> {{ site.middle_name }} {{ site.last_name }}
+    </h1>
+    <p class="desc">{{ page.subtitle }}</p>
+  </header>
+  <article class="biography-layout">
+    <div class="biography-copy">{{ content }}</div>
+    {% if page.profile.image %}
+      <aside class="biography-photo" aria-label="프로필 사진">
+        {% assign profile_image_path = page.profile.image | prepend: 'assets/img/' %}
+        {% include figure.liquid path=profile_image_path alt=page.profile.alt class="img-fluid rounded" loading="eager" sizes="(min-width: 930px) 270px, (min-width: 576px) 30vw, 240px" cache_bust=true %}
+      </aside>
+    {% endif %}
+  </article>
+  {% if page.social %}
+    <div class="social">
+      <div class="contact-icons">{% social_links %}</div>
+      <div class="contact-note">{{ site.contact_note }}</div>
+    </div>
+  {% endif %}
+</div>

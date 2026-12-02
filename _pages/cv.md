@@ -5,5 +5,5 @@ title: CV
 nav: true
 nav_order: 4
 cv_format: rendercv
-description: 학력과 연구 경험, 프로젝트를 정리할 공간입니다.
+description: 학력 · 연구 경험 · 관심 분야
 ---

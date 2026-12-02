@@ -1,0 +1,41 @@
+.profile-about .biography-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  gap: 2rem;
+  align-items: start;
+}
+
+.profile-about .biography-copy {
+  min-width: 0;
+  line-height: 1.85;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.profile-about .biography-copy p {
+  margin-bottom: 1.35rem;
+}
+
+.profile-about .biography-photo figure {
+  margin: 0;
+}
+
+.profile-about .biography-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1057 / 1488;
+}
+
+@media (max-width: 575.98px) {
+  .profile-about .biography-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .profile-about .biography-photo {
+    grid-row: 1;
+    width: min(100%, 240px);
+    justify-self: center;
+  }
+}
