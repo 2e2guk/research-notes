@@ -2,7 +2,7 @@
 # Site settings
 # -----------------------------------------------------------------------------
 
-title: blank # the website title (if blank, full name will be used instead)
+title: 2e2guk # site name in the navbar and page titles; author name stays separate
 first_name: 이강욱
 middle_name:
 last_name:
