@@ -19,3 +19,7 @@ vendor
 # Python bytecode from bin/ helper scripts
 __pycache__/
 *.pyc
+
+# The browser editor runtime is intentionally versioned for offline use.
+!admin/vendor/
+!admin/vendor/**

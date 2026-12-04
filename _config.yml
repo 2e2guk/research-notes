@@ -217,7 +217,14 @@ kramdown:
       start_line: 1
 
 # Includes & excludes
-include: ["_pages"]
+include:
+  - _pages
+  # Jekyll skips _-prefixed files even inside an included directory. Explicitly
+  # include the pinned CMS shared chunks; check_editor_bundle.py guards upgrades.
+  - admin/vendor/chunks/assets/_shared-module_0-C7G1obad.js
+  - admin/vendor/chunks/assets/_shared-module_34-B4GsqHCY.js
+  - admin/vendor/chunks/assets/_shared-module_61-BC-ysoS1.js
+  - admin/vendor/chunks/assets/_shared-module_66-BNBx4tuA.js
 exclude:
   - AGENTS.md
   - al-folio-upgrade-report.md
@@ -238,6 +245,7 @@ exclude:
   - README.md
   - SETUP_STATUS.md
   - scripts/
+  - "블로그 글쓰기.command"
   - readme_preview/
   - gems/
   - migrations/
@@ -299,6 +307,10 @@ plugins:
 
 # Sitemap settings
 defaults:
+  - scope:
+      path: "admin"
+    values:
+      sitemap: false
   - scope:
       path: "assets"
     values:

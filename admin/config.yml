@@ -1,0 +1,128 @@
+# Content stays in the Git repository. Credentials are entered in the CMS UI,
+# never in this public configuration file.
+backend:
+  name: github
+  repo: 2e2guk/research-notes
+  branch: main
+
+media_libraries:
+  stock_assets: false
+
+site_url: https://2e2guk.github.io/research-notes
+display_url: https://2e2guk.github.io/research-notes
+
+# Shared media is separate from the per-post folder configured below.
+media_folder: assets/img/uploads
+public_folder: /research-notes/assets/img/uploads
+
+slug:
+  encoding: ascii
+  clean_accents: false
+  sanitize_replacement: "-"
+  lowercase: true
+  timezone: local
+
+collections:
+  - name: posts
+    label: 논문 읽기
+    label_singular: 글
+    folder: _posts
+    create: true
+    extension: md
+    format: frontmatter
+    identifier_field: title
+    slug:
+      template: "{{year}}-{{month}}-{{day}}-{{fields.slug}}"
+      editable: false
+    path: "{{slug}}/{{slug}}"
+    # {{dirname}} is relative to _posts, so this also works for existing bundles.
+    media_folder: "/_posts/{{dirname}}/images"
+    # The ./ prefix keeps the URL relative even with an absolute media_folder.
+    # post_bundle_assets.rb rewrites it only in the rendered HTML.
+    public_folder: ./images
+    summary: "{{title}}"
+    fields:
+      - name: title
+        label: 제목
+        widget: string
+
+      - name: slug
+        label: 영문 주소 이름
+        widget: string
+        hint: "예: openvla-action-token. 처음 저장할 때 글 폴더와 주소에 쓰이며, 제목은 따로 바꿀 수 있어요."
+        pattern:
+          - "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          - 영문 소문자, 숫자, 하이픈을 사용해 주세요.
+
+      - name: body
+        label: 본문
+        widget: richtext
+        modes: [rich_text, raw]
+        editor_components: [image, code-block, table, hr]
+        default: |
+          ## 이 글에서 답하려는 질문
+
+          ## 논문 정보
+
+          - 논문:
+          - 저자 / 발표:
+          - 원문 / 코드:
+
+          ## 핵심 주장과 근거
+
+          ## 내가 이해한 내용
+
+          ## 남은 질문
+
+      - name: description
+        label: 한 줄 설명
+        widget: text
+        required: false
+        default: ""
+
+      - name: date
+        label: 날짜
+        widget: datetime
+        type: date
+        default: "{{now}}"
+
+      - name: tags
+        label: 태그
+        widget: list
+        required: false
+        default: []
+        hint: "태그를 하나씩 추가해 주세요. 예: vla, architecture, transformer"
+
+      - name: series
+        label: 시리즈
+        widget: string
+        required: false
+        default: ""
+        hint: 같은 시리즈의 글에는 같은 이름을 적어 주세요.
+
+      - name: series_order
+        label: 시리즈 안의 순서
+        widget: number
+        value_type: int
+        min: 1
+        step: 1
+        required: false
+
+      - name: published
+        label: 블로그에 공개
+        widget: boolean
+        default: false
+        hint: "켜고 저장하면 블로그에 공개돼요. 꺼 두어도 GitHub 저장소에는 글이 저장돼요."
+
+      - name: layout
+        widget: hidden
+        default: post
+
+      - name: related_posts
+        widget: hidden
+        default: false
+
+      - name: toc
+        widget: hidden
+        default:
+          sidebar: right

@@ -1,0 +1,44 @@
+/* Fonts shipped in @sveltia/cms 5.3.0; licenses are stored alongside the files.
+ * Separate family names prevent the CMS's CDN font faces from being selected. */
+@font-face {
+  font-family: "CMS Local Sans";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  size-adjust: 110%;
+  src: url("./source-sans-3-latin-wght-normal-Bo_j9asI.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "CMS Local Sans";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  size-adjust: 110%;
+  src: url("./source-sans-3-latin-wght-italic-DLiStKT6.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "CMS Local Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./noto-mono-latin-400-normal-DiC8lJru.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "CMS Local Symbols";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./material-symbols-outlined-latin-wght-normal-BsBqAFWm.woff2") format("woff2");
+}
+
+:root {
+  --sui-font-family-default: "CMS Local Sans", system-ui, sans-serif !important;
+  --sui-font-family-monospace: "CMS Local Mono", ui-monospace, monospace !important;
+}
+
+.material-symbols-outlined {
+  font-family: "CMS Local Symbols" !important;
+}

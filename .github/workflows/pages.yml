@@ -36,10 +36,14 @@ jobs:
         env:
           JEKYLL_ENV: production
         run: python3 scripts/check_reading_navigation.py
+      - name: Verify editor image and attachment links
+        run: bundle exec ruby scripts/check_post_bundle_links.rb
       - name: Build site
         env:
           JEKYLL_ENV: production
         run: bundle exec jekyll build --trace
+      - name: Verify CMS runtime and publication boundaries
+        run: python3 scripts/check_editor_bundle.py
       - name: Verify published content excludes test fixtures
         run: python3 scripts/check_reading_navigation.py --production-dir _site
       - name: Upload site

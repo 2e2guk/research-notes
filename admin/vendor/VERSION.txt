@@ -1,0 +1,7 @@
+Sveltia CMS 5.3.0
+Source: https://github.com/sveltia/sveltia-cms/tree/v5.3.0
+Package: https://registry.npmjs.org/@sveltia/cms/-/cms-5.3.0.tgz
+Tarball SHA-512 (base64): K2KqfP7rOWUrytwZEpJZ4uV6UOn9gIyGadUu+5qQ0DcBSbZtoVHPk74yKQ5kIKY9/oTdGgkmmfCwLZEztzZsAA==
+
+The bundle and lazy-loaded JavaScript chunks are vendored from one release.
+See README.md for local asset changes, if any. Upgrade these files together.
