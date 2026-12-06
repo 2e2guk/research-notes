@@ -283,48 +283,69 @@ def add_fixtures(source: Path) -> BundleFixtures:
 
 
 def check_rendered_navigation(output: Path, baseurl: str) -> None:
-    home = read_document(output / "index.html")
-    vla = one_section(home, "data-topic", "vla")
-    tactile = one_section(home, "data-topic", "tactile")
-    other = one_section(home, "data-topic", "other")
-    series = one_section(vla, "data-series", SERIES)
-    require(reading_order(series) == ["B", "A", "C"],
-            f"Series order must be B(2), A(10), C(missing), got {reading_order(series)}")
-    require(fixture_links(vla) == {"A", "B", "C"}, "VLA topic fixture membership is incorrect")
-    require(fixture_links(tactile) == {"D"}, "Tactile topic fixture membership is incorrect")
-    require(fixture_links(other) == {"E"},
-            "A post with only undeclared tags must appear in other; tagged topic posts must not")
-    free_series = one_section(tactile, "data-series", "새 촉각 시리즈")
-    require(reading_order(free_series) == ["D"], "A new, undeclared series must render its post")
-    # B matches both its old topic field and its vla tag, but must occur only once.
-    require(reading_order(vla).count("B") == 1,
-            "A post matching both legacy topic and tag was duplicated")
-    print("PASS: numeric series order, missing order, legacy topic compatibility, and undeclared series")
-
-    tags = read_document(output / "tags" / "index.html")
     expected = {"policy": {"A", "B", "E"}, "행동 토큰": {"A", "C"}, "촉각": {"D", "E"},
                 "architecture": {"A", "B", "C"}, "benchmark": {"A", "B", "C"}}
+    for page in (output / "index.html", output / "blog" / "index.html"):
+        root = read_document(page)
+        catalogs = [node for node in root.descendants() if "data-reading-catalog" in node.attrs]
+        require(len(catalogs) == 1, f"{page}: expected one catalog")
+        catalog = catalogs[0]
+        items = [node for node in catalog.descendants() if "data-catalog-post" in node.attrs]
+        fixture_items = {}
+        order = []
+        for item in items:
+            links = [node for node in item.descendants()
+                     if node.tag == "a" and "data-post-link" in node.attrs]
+            require(len(links) == 1, "Every catalog item needs exactly one primary post link")
+            require("hidden" not in item.attrs, "Posts must remain visible without JavaScript")
+            key = fixture_id(links[0].attrs.get("href", ""))
+            if key:
+                require(key not in fixture_items, f"Catalog duplicated post {key}")
+                require(links[0].attrs["href"] == f"{baseurl}/{FIXTURE_ROUTE}/{key.lower()}/",
+                        "Catalog post link lost baseurl")
+                fixture_items[key] = item
+                order.append(key)
+        require(order == ["A", "E", "C", "D", "B"],
+                f"Home/blog must list all posts once in descending date order; got {order}")
+        filters = [node for node in catalog.descendants() if "data-filter-tag" in node.attrs]
+        filter_tags = [node.attrs["data-filter-tag"] for node in filters]
+        require(filter_tags.count("") == 1 and len(filter_tags) == len(set(filter_tags)),
+                "Filter choices must include one All choice and no duplicates")
+        used_tags = {tag for item in items for tag in json.loads(item.attrs["data-post-tags"])}
+        require(set(filter_tags) == used_tags | {""}, "Filters must match actual published tags only")
+        for tag, keys in expected.items():
+            matches = {key for key, item in fixture_items.items()
+                       if tag in json.loads(item.attrs["data-post-tags"])}
+            require(matches == keys, f"Catalog tag {tag!r}: expected {keys}, found {matches}")
+        fallback = [node for node in catalog.descendants() if "data-catalog-fallback" in node.attrs]
+        require(len(fallback) == 1 and "hidden" not in fallback[0].attrs,
+                "Native tag links must be usable if JavaScript does not run")
+        for link in fallback[0].descendants():
+            if link.tag == "a":
+                require(target_file(output, link.attrs["href"], baseurl).is_file(),
+                        "Catalog fallback link has no generated destination")
+    print("PASS: home/blog list every published post once, newest first, with exact tag filters")
+    print("PASS: Korean/space-containing tags, baseurl, and no-JavaScript archive fallback")
+
+    tags = read_document(output / "tags" / "index.html")
     for tag, ids in expected.items():
         href = find_tag_link(tags, tag).attrs.get("href", "")
         archive = read_document(target_file(output, href, baseurl))
         found = fixture_links(archive)
         require(found == ids, f"Tag {tag!r}: expected fixture links {sorted(ids)}, got {sorted(found)}")
         if tag in {"architecture", "benchmark"}:
-            topic = one_section(home, "data-topic", tag)
-            require(fixture_links(topic) == ids,
-                    f"Featured tag {tag!r} must contain the same posts as its archive")
-            for label, listing in (("home", topic), ("archive", archive)):
-                ordered_series = one_section(listing, "data-series", SERIES)
-                require(reading_order(ordered_series) == ["B", "A", "C"],
-                        f"{tag!r} {label}: series must be B(2), A(10), C(missing) exactly once")
-                links = [node for node in listing.descendants()
-                         if node.tag == "a" and "data-post-link" in node.attrs
-                         and fixture_id(node.attrs.get("href", "")) == "A"]
-                require(len(links) == 1 and links[0].attrs.get("href") == f"{baseurl}/{FIXTURE_ROUTE}/a/",
-                        f"{tag!r} {label}: one shared post URL must appear exactly once")
-    print("PASS: multiple tags, Korean tags, and generated native archive destinations")
-    print("PASS: architecture and benchmark share one post URL in both home sections and archives")
-    print("PASS: manual numeric reading order also applies within each tag archive")
+            ordered_series = one_section(archive, "data-series", SERIES)
+            require(reading_order(ordered_series) == ["B", "A", "C"],
+                    f"{tag!r} archive: series must be B(2), A(10), C(missing) exactly once")
+            links = [node for node in archive.descendants()
+                     if node.tag == "a" and "data-post-link" in node.attrs
+                     and fixture_id(node.attrs.get("href", "")) == "A"]
+            require(len(links) == 1 and links[0].attrs.get("href") == f"{baseurl}/{FIXTURE_ROUTE}/a/",
+                    f"{tag!r} archive: one shared post URL must appear exactly once")
+        if tag == "촉각":
+            free_series = one_section(archive, "data-series", "새 촉각 시리즈")
+            require(reading_order(free_series) == ["D"], "New, undeclared series must render")
+    print("PASS: native tag archives retain numeric/manual series order and shared canonical post URLs")
 
 
 def check_rendered_bundles(output: Path, baseurl: str, fixtures: BundleFixtures) -> None:

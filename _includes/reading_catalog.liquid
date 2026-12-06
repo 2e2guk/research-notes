@@ -1,0 +1,57 @@
+{% assign catalog_posts = site.posts | sort: 'date' | reverse %}
+{% assign catalog_tags = site.tags | sort %}
+<section class="reading-catalog" data-reading-catalog aria-label="전체 글 목록">
+  <div class="reading-catalog-controls" data-catalog-controls hidden>
+    <div class="reading-filter-tags" role="group" aria-label="태그로 글 필터링">
+      <button class="reading-filter" type="button" data-filter-tag="" aria-pressed="true" aria-controls="reading-post-list">전체 <span>{{ catalog_posts.size }}</span></button>
+      {% for item in catalog_tags %}
+      <button class="reading-filter" type="button" data-filter-tag="{{ item[0] | escape }}" aria-pressed="false" aria-controls="reading-post-list">#{{ item[0] | escape }} <span>{{ item[1].size }}</span></button>
+      {% endfor %}
+    </div>
+    <div class="reading-catalog-search" role="search" aria-label="글 제목 검색">
+      <label for="reading-search">제목 검색</label>
+      <input id="reading-search" data-catalog-search type="search" placeholder="찾고 싶은 글 제목" autocomplete="off" aria-controls="reading-post-list">
+    </div>
+  </div>
+
+  <nav class="reading-catalog-fallback" data-catalog-fallback aria-label="태그별 글 목록">
+    <span>태그로 찾아보기</span>
+    {% for item in catalog_tags %}
+    <a href="{{ item[0] | slugify | prepend: '/blog/tag/' | append: '/' | relative_url }}">#{{ item[0] | escape }} <span class="reading-count">{{ item[1].size }}</span></a>
+    {% endfor %}
+    <a href="{{ '/tags/' | relative_url }}">모든 태그</a>
+  </nav>
+
+  <div class="reading-catalog-summary">
+    <p class="reading-catalog-count" data-catalog-count role="status" aria-live="polite" aria-atomic="true">전체 {{ catalog_posts.size }}편</p>
+    <span class="reading-catalog-order">최신순</span>
+  </div>
+  {% if catalog_posts.size > 0 %}
+  <ul class="reading-all-posts" id="reading-post-list">
+    {% for entry in catalog_posts %}
+    <li data-catalog-post data-post-title="{{ entry.title | escape }}" data-post-tags="{{ entry.tags | jsonify | escape }}" data-post-date="{{ entry.date | date_to_xmlschema }}">
+      <article class="reading-catalog-entry">
+        <time datetime="{{ entry.date | date_to_xmlschema }}">{{ entry.date | date: '%Y.%m.%d' }}</time>
+        <h2><a class="reading-post-title" data-post-link href="{{ entry.url | relative_url }}">{{ entry.title | escape }}</a></h2>
+        {% if entry.description %}<p class="reading-post-description">{{ entry.description | escape }}</p>{% endif %}
+        {% if entry.tags.size > 0 %}
+        <div class="reading-post-tags" aria-label="글 태그">
+          {% for tag in entry.tags %}
+          <a href="{{ tag | slugify | prepend: '/blog/tag/' | append: '/' | relative_url }}">#{{ tag | escape }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <a class="reading-read-link" href="{{ entry.url | relative_url }}" aria-label="{{ entry.title | escape }} 글 읽기">글 읽기 <span aria-hidden="true">→</span></a>
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="reading-empty reading-empty-panel" data-catalog-empty hidden>
+    <p>선택한 조건에 맞는 글이 없습니다.</p>
+    <button class="reading-reset" type="button" data-catalog-reset>필터와 검색 초기화</button>
+  </div>
+  {% else %}
+  <p class="reading-empty reading-empty-panel" id="reading-post-list">아직 공개한 글이 없습니다.</p>
+  {% endif %}
+</section>
+<script src="{{ '/assets/js/reading-catalog.js' | relative_url }}" defer></script>

@@ -4,11 +4,10 @@ permalink: /tags/
 title: 태그
 heading: 태그로 찾아보기
 description: 한 글에 여러 태그를 붙여 주제와 방법을 넘나들며 읽습니다. 각 태그에서 관련 글을 시리즈 순서대로 찾아보세요.
-nav: true
-nav_order: 1
+nav: false
 ---
 
-<nav class="reading-quicklinks" aria-label="기록 탐색"><a href="{{ '/' | relative_url }}">주제별 목차</a><a href="{{ '/blog/' | relative_url }}">전체 글</a></nav>
+<nav class="reading-quicklinks" aria-label="기록 탐색"><a href="{{ '/' | relative_url }}">전체 글로 돌아가기</a></nav>
 {% assign sorted_tags = site.tags | sort %}
 {% if sorted_tags.size > 0 %}
 <ul class="reading-tag-index">

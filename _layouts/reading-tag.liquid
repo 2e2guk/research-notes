@@ -10,8 +10,7 @@ layout: default
   </header>
   <nav class="reading-quicklinks" aria-label="기록 탐색">
     <a href="{{ '/tags/' | relative_url }}">모든 태그</a>
-    <a href="{{ '/' | relative_url }}">주제별 목차</a>
-    <a href="{{ '/blog/' | relative_url }}">전체 글</a>
+    <a href="{{ '/' | relative_url }}">전체 글로 돌아가기</a>
   </nav>
   <section class="reading-tag-posts" data-tag="{{ page.title | escape }}">
     {% include reading_series.liquid posts=page.documents %}

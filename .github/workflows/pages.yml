@@ -38,6 +38,10 @@ jobs:
         run: python3 scripts/check_reading_navigation.py
       - name: Verify editor image and attachment links
         run: bundle exec ruby scripts/check_post_bundle_links.rb
+      - name: Verify catalog filter behavior
+        run: node scripts/check_reading_catalog.cjs
+      - name: Verify article table of contents
+        run: node scripts/check_article_toc.cjs
       - name: Build site
         env:
           JEKYLL_ENV: production
