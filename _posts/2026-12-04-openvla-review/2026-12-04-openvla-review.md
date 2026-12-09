@@ -90,6 +90,9 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다.
 
+
+ㅇㅇㅇㅇㅇㅇㅇㅇ
+
 ### 3. Overall architecture
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
