@@ -29,15 +29,15 @@ OpenVLA 공식 website: [https://openvla.github.io/](https://openvla.github.io/)
 
 CoRL 2024 poster session
 
-### 0. 요약
+### **0. 요약**
 
 ***
 
-### 1. Problem #1
+### **1. Problem #1**
 
 이 논문이 발표될 당시, 기존 주요 VLA 모델들은 대부분 비공개이거나 접근성이 제한되어 있었다. 따라서 외부 연구자가 모델 가중치를 확보하거나, 모델 아키텍처·학습 절차·데이터 구성의 세부 사항을 확인하고 활용하기 어려웠다.
 
-##### **1.1** 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?
+##### **1.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
 
 모델과 학습 구현에 대한 접근성이 제한되면, 연구자는 기존 연구의 결과를 재현하거나 같은 모델을 출발점으로 새로운 방법을 비교·검증하기 어렵다. 구체적으로 다음과 같은 제약이 발생한다.
 
@@ -46,13 +46,13 @@ CoRL 2024 poster session
 
 따라서 모델 가중치와 학습 절차를 공개하는 것은 다른 연구자가 기존 결과를 재현하고, 비교하고, 확장할 수 있는 기반을 제공한다는 점에서 중요하다.
 
-##### 1.2 어떻게 해결하는가?
+##### **1.2 어떻게 해결하는가?**
 
 OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문을 통해 아키텍처·학습 절차·데이터 구성 및 주요 설계 선택을 설명한다. 또한 미세조정과 배포를 위한 구현을 제공하여, 연구자가 공개된 모델을 출발점으로 자신의 환경에 맞게 활용할 수 있도록 한다.
 
 다만, OpenVLA는 기존 pretrained model을 기반으로 만들어진 모델이며, **그 위에서 OpenVLA를 학습하고 활용하는 데 필요한 자료를 공개한다.**
 
-### 2. Problem #2
+### **2. Problem #2**
 
 사전학습된 VLA를 새로운 로봇, 환경, 작업에 적용할 때에는 추가적인 adapt가 필요할 수 있다. 이러한 경우, 목표 환경의 로봇 시연 데이터를 이용해 모델을 FT(Fine-Tuning)하고, 실제 하드웨어(로봇)에서 실행할 수 있도록 준비해야 한다.
 
@@ -62,7 +62,7 @@ OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문
 
 OpenVLA가 해결하고자 하는 상황은, **추가 적응이 필요한 상황에서, 어떤 방법으로 데이터와 계산 자원의 부담을 줄이면서 필요한 성능을 얻을 것인가**이다.
 
-##### 2.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?
+##### **2.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
 
 모델이 공개되어 있어도, 자신의 로봇과 작업에 적용하는 데 필요한 데이터·계산 자원·실행 환경의 요구사항이 높으면 실제로 활용하기 어려울 수 있다.
 
@@ -70,11 +70,11 @@ OpenVLA가 해결하고자 하는 상황은, **추가 적응이 필요한 상황
 
 따라서 **모델에 접근할 수 있는가**와 **그 모델을 자신의 환경에서 감당할 수 있는 비용으로 학습하고 실행할 수 있는가**는 별개의 문제다. 공개된 VLA가 실제 연구와 로봇 응용에 활용되려면, 성능뿐 아니라 적응과 실행에 필요한 자원도 함께 검토해야 한다.
 
-##### 2.2 어떻게 해결하는가?
+##### **2.2 어떻게 해결하는가?**
 
 OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT하여, 새로운 로봇 셋업과 task에 adapt시키는 효율적인 FT 방법을 평가한다. 이때 FT 자체가 항상 저렴하거나 효율적인 것은 아니므로, 다음 세 가지를 구분하여 검증한다.
 
-**1. 데이터 효율성**
+1. 데이터 효율성
 
 목표 작업의 비교적 적은 시연 데이터로 OpenVLA를 FT했을 때 얼마나 잘 동작하는지 평가한다. 또한 다른 pretrained policy를 FT하는 방법이나, 목표 작업 데이터만으로 정책을 처음부터 학습하는 방법과 비교한다.
 
@@ -93,11 +93,11 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 이를 통해 **“더 적은 GPU 메모리로 모델을 실행하면서도 수행 성능을 유지할 수 있는가?”** 를 확인한다. 이 내용은 5.4절에서 다룬다.
 
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다. 
-OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 이상 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt="" title="Parameter efficient FT"><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
+OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 이상 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt=""><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
 
 ***
 
-### 3. Architecture
+### **3. Architecture**
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
 
@@ -123,13 +123,11 @@ $$
 
 수식 아래의 숫자는 각 묶음에 포함된 성분의 개수를 나타낸다. 
 
-이동에 해당하는 $\Delta x_t$는 $x$, $y$, $z$ 방향의 세 성분으로 구성된다. 회전에 해당하는 $\Delta \theta_t$도 세 성분으로 구성되며, 각각 roll, pitch, yaw에 대응한다. 마지막 $\Delta \mathrm{Grip}\_t$는 그리퍼를 열거나 닫도록 제어하는 값이다.
+이동에 해당하는 $\Delta x_t$는 $x$, $y$, $z$ 방향의 세 성분으로 구성된다. 회전에 해당하는 $\Delta \theta_t$도 세 성분으로 구성되며, RPY표현을 사용하는 경우, 각각 roll, pitch, yaw에 대응한다. 마지막 $\Delta \mathrm{Grip}\_t$는 그리퍼를 열거나 닫도록 제어하는 값이다.
 
 즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
 
-OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Action token 이란 무엇인지를 먼저 설명하고 각각을 알아본다. 
-
-##### 0. Action token
+##### **Action token**
 
 이 글에서는 OpenVLA의 처리 과정을 여섯 구성 요소로 나누어 설명한다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
 
@@ -139,7 +137,7 @@ Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 
 
 이후 모델의 embedding layer가 각 token ID에 대응하는 벡터를 가져와, 모델이 처리할 수 있는 representation을 만든다.
 
-Autorergressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 예측한 token별 확률분포를 바탕으로, 다음에 올 가장 그럴듯한 token을 선택한다. 선택한 token을 이후 예측의 condition에 포함하면서 이 과정을 반복하는 방식이 next-token prediction 이다.
+Autoregressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 예측한 token별 확률분포를 바탕으로, 다음에 올 가장 그럴듯한 token을 선택한다. 선택한 token을 이후 예측의 condition에 포함하면서 이 과정을 반복한다.
 
 **OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용**한다. 
 
@@ -147,36 +145,40 @@ Autorergressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 �
 
 즉, **action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현**한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
 
-OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, 그 사이를 균등하게 256등분 한 후, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
+OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
+
+이후에, [-1, 1]을 256개 구간으로 나누고, Action tokenizer 가, normalized 7D robot action 을 받아, 몇 번째 구간에 해당하는지 구하고, 해당 구간의 token ID 를 반환한다.
 
 **Action token은, 이렇게 만들어진 256개 구간들을 의미하는 token**이다.
 
 각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
 
+OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Action token 이란 무엇인지를 먼저 설명하고 각각을 알아본다. 
+
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.33.15.png)
 
-##### 1. Action tokenizer
+##### **1. Action tokenizer**
 
 **Normalized 7D robot action** $\rightarrow$  **Action token ID**
 
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
-7D robot action의 각 성분들을 [-1, 1] 구간으로 정규화한 후, 256개 구간 중 몇 번째 구간에 해당하는지 구한다. 
+정규화된 7D robot action을 받아, [-1, 1]을 256개 구간으로 나눈 구간 중, 몇 번째 구간에 해당하는지 구한다. 
 
 그 구간을 $x$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개 에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
 
-Action token ID = $32000 - x$ 
+$\text{action token ID} = 32000-k, \qquad k\in\\{1,\ldots,256\\}$
 
-##### 2. Vision Encoder (DinoV2 + SigLIP)
+##### **2. Vision Encoder (DinoV2 + SigLIP)**
 
 **OpenVLA image input** $\rightarrow$ **image representation**
 
 OpenVLA는 현재 이미지를 입력으로 받는다. 이 이미지에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용한다. 
 
-##### 3. MLP projector
+##### **3. MLP projector**
 
-##### 4. Llama tokenizer
+##### **4. Llama tokenizer**
 
-##### 5. backbone LLM (Llama 2 7B)
+##### **5. backbone LLM (Llama 2 7B)**
 
-##### Action De-tokenizer
+##### **Action De-tokenizer**
