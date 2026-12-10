@@ -31,6 +31,8 @@ CoRL 2024 poster session
 
 ### 0. 요약
 
+***
+
 ### 1. Problem #1
 
 이 논문이 발표될 당시, 기존 주요 VLA 모델들은 대부분 비공개이거나 접근성이 제한되어 있었다. 따라서 외부 연구자가 모델 가중치를 확보하거나, 모델 아키텍처·학습 절차·데이터 구성의 세부 사항을 확인하고 활용하기 어려웠다.
@@ -93,16 +95,24 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다. 
 OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 이상 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt="" title="Parameter efficient FT"><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
 
+***
+
 ### 3. Overall architecture
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
 
-OpenVLA의 backbone은 VLM이며, 기존 VLM이 자연어 token 을 예측하던 것과 다르게, 로봇의 행동을 표현할 수 있는 action token 을 예측한다. 
+OpenVLA는 시각·언어 모델(VLM)을 기반으로, 현재의 이미지 관찰과 자연어 지시를 입력받아 로봇의 다음 행동을 예측한다. 이때 로봇의 행동을 action token으로 표현하여, 언어 모델의 next-token prediction을 행동 예측에도 활용한다.
 
-로봇마다 구성이 모두 다를 수 있기 때문에, OpenVLA는 end-effector의 action을, 다음과 같은 7개 성분의 action 으로 만들어, 이를 예측한다. 
+OpenVLA에서 사용하는 7차원 행동 표현 $[\Delta X, \Delta \theta, \Delta Grip]$ 은 end-effector의 위치 변화 3개 성분, 회전 변화 3개 성분, 그리고 그리퍼를 제어하는 1개 성분으로 구성된다. 이를 시간 $t$에서의 행동 벡터 $a_t$로 나타내면 다음과 같다.
 
-7D robot action = []
+$$
+a_t =
+[\Delta x_t,\Delta y_t,\Delta z_t,
+\Delta \phi_t,\Delta \theta_t,\Delta \psi_t,g_t]
+$$
 
-으로 표현한다.
+여기서 $\Delta x_t$, $\Delta y_t$, $\Delta z_t$는 end-effector의 각 축 방향 이동량을, $\Delta \phi_t$, $\Delta \theta_t$, $\Delta \psi_t$는 세 회전 성분의 변화량을 의미한다. 마지막으로 $g_t$는 그리퍼의 열림과 닫힘을 제어하는 값이다.
 
-4\. Limitations
+즉, 하나의 행동 벡터에는 로봇의 손끝을 어느 방향으로 얼마나 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨 있다.
+
+### 4. Limitations
