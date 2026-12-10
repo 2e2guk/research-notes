@@ -107,7 +107,7 @@ OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-
 
 이때 **로봇의 행동을 action token으로 표현**하여, 언어 모델의 next-token prediction을 행동 예측에도 활용한다.
 
-OpenVLA에서는 로봇의 행동을 $[\Delta x, \Delta \theta, \Delta \mathrm{Grip}] \in R^7$으로 나타낸다. 여기서 $\Delta x$는 end-effector의 이동을 제어하는 3개 성분을, $\Delta \theta$는 회전을 제어하는 3개 성분을, $\Delta \mathrm{Grip}$은 그리퍼의 열림과 닫힘을 제어하는 1개 성분을 의미한다. 즉, 세 묶음으로 표현되어 있지만, 전체 행동 벡터는 총 7개의 성분으로 구성된다.
+**OpenVLA에서는 로봇의 행동을** $[\Delta x, \Delta \theta, \Delta \mathrm{Grip}] \in R^7$**으로 나타낸다**. 여기서 $\Delta x$는 end-effector의 이동을 제어하는 3개 성분을, $\Delta \theta$는 회전을 제어하는 3개 성분을, $\Delta \mathrm{Grip}$은 그리퍼의 열림과 닫힘을 제어하는 1개 성분을 의미한다. 즉, 세 묶음으로 표현되어 있지만, 전체 행동 벡터는 총 7개의 성분으로 구성된다.
 
 예를 들어, 시간 $t$에서의 행동 벡터를 $a_t$로 표기하면 다음과 같다.
 
@@ -144,7 +144,6 @@ Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 
 \*\*OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용한다.\*\* 이를 위해 로봇 행동의 각 성분값을 구간으로 이산화하고, 해당 구간을 기존 언어 모델 vocabulary의 token ID에 대응시킨다. 이렇게 행동 성분값을 나타내는 데 사용하는 token을 action token이라고 한다.
 
 즉, action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
-
 
 ##### 1. Action tokenizer
 
