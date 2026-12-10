@@ -127,8 +127,6 @@ $$
 
 즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
 
-<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.04.02.png" alt=""><figcaption>Fig.2 Detailed architecture of OpenVLA</figcaption></figure>
-
 OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Action token 이란 무엇인지를 먼저 설명하고 각각을 알아본다. 
 
 ##### 0. Action token
@@ -137,19 +135,44 @@ OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Ac
 
 **LLM에서 token은 텍스트를 표현하고 처리하는 데 사용하는 단위**이다. 
 
-Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 대응 관계에 따라 각 token을 정수 형태의 token ID로 변환한다. 이후 모델의 embedding layer가 각 token ID에 대응하는 벡터를 가져와, 모델이 처리할 수 있는 입력 표현을 만든다.
+Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 대응 관계에 따라 각 token을 정수 형태의 token ID로 변환한다. 
 
-자기회귀 언어 모델은 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 여기에서 token을 선택한다. 선택한 token을 이후 예측의 조건에 포함하면서 이 과정을 반복하는 방식이 autoregressive 생성이다.
+이후 모델의 embedding layer가 각 token ID에 대응하는 벡터를 가져와, 모델이 처리할 수 있는 representation을 만든다.
 
-\*\*OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용한다.\*\* 이를 위해 로봇 행동의 각 성분값을 구간으로 이산화하고, 해당 구간을 기존 언어 모델 vocabulary의 token ID에 대응시킨다. 이렇게 행동 성분값을 나타내는 데 사용하는 token을 action token이라고 한다.
+Autorergressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 예측한 token별 확률분포를 바탕으로, 다음에 올 가장 그럴듯한 token을 선택한다. 선택한 token을 이후 예측의 condition에 포함하면서 이 과정을 반복하는 방식이 next-token prediction 이다.
 
-즉, action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
+**OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용**한다. 
+
+이를 위해 **로봇 행동의 각 성분값을 구간으로 이산화**하고, 해당 구간을 기존 언어 모델 vocabulary의 token ID에 대응시킨다. 이렇게 **행동 성분값을 나타내는 데 사용하는 token을 action token**이라고 한다.
+
+즉, **action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현**한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
+
+OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, 그 사이를 균등하게 256등분 한 후, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
+
+**Action token은, 이렇게 만들어진 256개 구간들을 의미하는 token**이다.
+
+각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
+
+![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.33.15.png)
 
 ##### 1. Action tokenizer
 
+**Normalized 7D robot action $\rightarrow$  Action token ID**
+
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
+7D robot action의 각 성분들을 [-1, 1] 구간으로 정규화한 후, 256개 구간 중 몇 번째 구간에 해당하는지 구한다. 
+
+그 구간을 $x$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
+
+Action token ID = $32000 - x$ 
+
+
 ##### 2. Vision Encoder (DinoV2 + SigLIP)
+
+**OpenVLA image input $\rightarrow$ image representation**
+
+OpenVLA는 현재 이미지를 입력으로 받는다. 이 이미지에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용한다. 
 
 ##### 3. MLP projector
 
