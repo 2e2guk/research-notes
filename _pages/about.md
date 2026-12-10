@@ -4,7 +4,7 @@ title: 소개
 permalink: /about/
 nav: true
 nav_order: 3
-subtitle: Vision-Language-Action models · Robotics · Tactile sensing
+subtitle: Vision-Language-Action models ·Vision-Language Models · Robotics · Multimodal robot learning with tactile sensing · Mechanistic interpretability · Policy steering
 profile:
   image: profile.png
   alt: 이강욱의 프로필 사진
