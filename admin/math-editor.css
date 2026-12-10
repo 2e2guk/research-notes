@@ -1,0 +1,82 @@
+.cms-math-dialog,
+.cms-math-field {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cms-math-dialog {
+  color-scheme: light dark;
+  color: light-dark(#20242b, #e7eaf0);
+  background: light-dark(#fff, #20252b);
+  border: 1px solid light-dark(#c9ced8, #505a66);
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #0005;
+  width: min(680px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.cms-math-dialog::backdrop { background: #0008; }
+.cms-math-dialog h2 { margin: 0 0 16px; font-size: 1.25rem; font-weight: 650; }
+.cms-math-help { margin: 0 0 10px; font-size: .85rem; opacity: .8; line-height: 1.6; }
+.cms-math-input {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+  font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-sizing: border-box;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #80808080;
+  border-radius: 8px;
+  padding: 12px;
+  white-space: pre;
+}
+.cms-math-input:focus-visible { outline: 2px solid #3488ef; outline-offset: 1px; }
+.cms-math-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 18px; }
+.cms-math-field button,
+.cms-math-actions button {
+  font: inherit;
+  font-size: .85rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #80808060;
+  border-radius: 6px;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.cms-math-field button:hover,
+.cms-math-actions button:hover { background: #80808020; }
+.cms-math-field button:focus-visible,
+.cms-math-actions button:focus-visible { outline: 2px solid #3488ef; outline-offset: 2px; }
+.cms-math-preview-label { margin: 0 0 8px; font-size: .9rem; font-weight: 600; }
+.cms-math-live {
+  min-height: 70px;
+  border: 1px solid #80808050;
+  background: #8080800a;
+  border-radius: 8px;
+  padding: 18px 14px;
+  font-size: 1.15rem;
+  overflow-x: auto;
+}
+.cms-math-status,
+.cms-math-validation { margin: 8px 0; font-size: .85rem; line-height: 1.6; }
+.cms-math-validation { color: light-dark(#a23d16, #ffc198); }
+.cms-math-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.cms-math-actions .cms-math-primary { color: #fff; background: #0969da; border-color: #0969da; padding-inline: 20px; }
+.cms-math-actions .cms-math-primary:hover { background: #0756b5; }
+.cms-math-field [hidden] { display: none !important; }
+.cms-math-owned { color: inherit; white-space: pre-wrap; vertical-align: baseline; }
+.cms-math-owned mjx-container { color: inherit; white-space: normal; vertical-align: baseline; }
+:where(.cms-math-owned) mjx-container :where(*) { vertical-align: baseline; }
+.cms-math-equation { vertical-align: baseline; }
+.cms-math-equation-block { max-width: 100%; overflow-x: auto; }
+.cms-math-equation-block mjx-container[display="true"] { margin: .5em 0; }
+@media (max-width: 640px) {
+  .cms-math-dialog { padding: 18px; }
+  .cms-math-input { font-size: 16px; }
+}

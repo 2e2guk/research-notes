@@ -1,4 +1,4 @@
-/* Math is a preview concern: never change the editor or the Markdown being saved. */
+/* Format disposable preview surfaces; never scan or rewrite the editor's Markdown. */
 (() => {
   "use strict";
   if (!window.marked || window.CMSMathPreview) return;
@@ -8,6 +8,8 @@
   const URL = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js";
   const INTEGRITY = "sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=";
   const states = new WeakMap();
+  const ownedSurfaces = new WeakSet();
+  const ownedStates = new WeakMap();
   let loader;
   let failed = false;
   let scheduled = false;
@@ -186,6 +188,58 @@
     return render();
   }
 
+  // Editor components may explicitly create a disposable surface. This is separate
+  // from the preview observer: no arbitrary contenteditable subtree is scanned.
+  function createSurface() {
+    const node = document.createElement("span");
+    node.className = "cms-math-preview cms-math-owned";
+    ownedSurfaces.add(node);
+    return node;
+  }
+
+  function typesetOwned(node, source, display = false) {
+    if (!ownedSurfaces.has(node)) return Promise.reject(new Error("Unknown math surface"));
+    source = String(source ?? "");
+    const state = { source, display: Boolean(display) };
+    ownedStates.set(node, state);
+    node.dataset.cmsMathDisplay = String(state.display);
+    node.dataset.cmsMathStatus = "loading";
+    node.textContent = source;
+    const task = queue.then(async () => {
+      if (!node.isConnected || ownedStates.get(node) !== state) return { status: "stale" };
+      if (!source.trim()) {
+        node.dataset.cmsMathStatus = "empty";
+        return { status: "empty" };
+      }
+      let mathjax;
+      try {
+        if (failed) throw new Error("MathJax is unavailable");
+        mathjax = await loadMathJax();
+      } catch (error) {
+        failed = true;
+        if (ownedStates.get(node) === state) node.dataset.cmsMathStatus = "unavailable";
+        return { status: "unavailable", error: error.message };
+      }
+      if (!node.isConnected || ownedStates.get(node) !== state) return { status: "stale" };
+      try {
+        const metrics = mathjax.getMetricsFor(node, state.display);
+        const output = await mathjax.tex2chtmlPromise(source, { ...metrics, display: state.display });
+        const stylesheet = mathjax.chtmlStylesheet();
+        if (!stylesheet.isConnected) document.head.append(stylesheet);
+        if (!node.isConnected || ownedStates.get(node) !== state) return { status: "stale" };
+        const error = output.querySelector("[data-mjx-error],mjx-merror");
+        node.replaceChildren(output);
+        node.dataset.cmsMathStatus = error ? "error" : "ready";
+        return { status: error ? "error" : "ready", error: error?.getAttribute("data-mjx-error") || error?.textContent };
+      } catch (error) {
+        if (ownedStates.get(node) === state) node.dataset.cmsMathStatus = "error";
+        return { status: "error", error: error.message };
+      }
+    });
+    queue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+
   function schedule() {
     if (scheduled) return;
     scheduled = true;
@@ -204,6 +258,6 @@
   });
   observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("online", () => { if (failed) retry(); });
-  window.CMSMathPreview = Object.freeze({ render, retry });
+  window.CMSMathPreview = Object.freeze({ render, retry, createSurface, typesetOwned });
   schedule();
 })();

@@ -58,7 +58,7 @@ collections:
         label: 본문
         widget: richtext
         modes: [rich_text, raw]
-        editor_components: [image, code-block, table, hr]
+        editor_components: [image, code-block, table, hr, math-inline, math-block]
         default: |
           ## 이 글에서 답하려는 질문
 

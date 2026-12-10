@@ -175,9 +175,9 @@ def main() -> int:
             if args.draft:
                 draft = args.draft.read_text()
                 page.evaluate('async (md) => {window.show("preview",md); await new Promise(requestAnimationFrame);}',draft)
-                page.wait_for_function("document.querySelector('#preview mjx-container')",timeout=45000)
+                page.wait_for_function("document.querySelector('#preview mjx-container') && [...document.querySelectorAll('#preview [data-cms-math]')].every(node => node.dataset.cmsMathStatus === 'ready')",timeout=45000)
                 assert page.locator('#preview [data-mjx-error],#preview mjx-merror').count()==0
-                assert '7D robot action' in page.locator('#preview').inner_text()
+                check_visible_math(page, '#preview [data-cms-math]')
                 if args.screenshots_dir:
                     page.locator('#preview [data-cms-math]').first.screenshot(path=str(args.screenshots_dir/'cms-actual-draft-equation.png'))
                 results.append('actual local user draft renders through real CMS pipeline')
