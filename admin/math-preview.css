@@ -1,0 +1,32 @@
+[data-rich-text-preview] .cms-math-preview {
+  color: inherit;
+  white-space: pre-wrap;
+}
+
+[data-rich-text-preview] .cms-math-preview[data-cms-math-display="true"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+[data-rich-text-preview] .cms-math-preview mjx-container {
+  color: inherit;
+  white-space: normal;
+}
+
+[data-rich-text-preview] .cms-math-notice {
+  margin-block: 0.75rem;
+  font-size: 0.875rem;
+}
+
+[data-rich-text-preview] .cms-math-notice button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.5rem;
+}
