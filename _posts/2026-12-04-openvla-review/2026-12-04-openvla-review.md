@@ -157,20 +157,19 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 ##### 1. Action tokenizer
 
-**Normalized 7D robot action $\rightarrow$  Action token ID**
+**Normalized 7D robot action** $\rightarrow$  **Action token ID**
 
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
 7D robot action의 각 성분들을 [-1, 1] 구간으로 정규화한 후, 256개 구간 중 몇 번째 구간에 해당하는지 구한다. 
 
-그 구간을 $x$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
+그 구간을 $x$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개 에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
 
 Action token ID = $32000 - x$ 
 
-
 ##### 2. Vision Encoder (DinoV2 + SigLIP)
 
-**OpenVLA image input $\rightarrow$ image representation**
+**OpenVLA image input** $\rightarrow$ **image representation**
 
 OpenVLA는 현재 이미지를 입력으로 받는다. 이 이미지에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용한다. 
 
