@@ -97,22 +97,65 @@ OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-
 
 ***
 
-### 3. Overall architecture
+### 3. Architecture
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
 
-OpenVLA는 시각·언어 모델(VLM)을 기반으로, 현재의 이미지 관찰과 자연어 지시를 입력받아 로봇의 다음 행동을 예측한다. 이때 로봇의 행동을 action token으로 표현하여, 언어 모델의 next-token prediction을 행동 예측에도 활용한다.
+**OpenVLA**는 시각·언어·행동 모델(VLA)을 기반으로 다양한 작업과 로봇 환경을 다루는 범용 로봇 조작 정책(generalist robot manipulation policy)이다. 
 
-OpenVLA에서 사용하는 7차원 행동 표현 $[\Delta X, \Delta \theta, \Delta Grip]$ 은 end-effector의 위치 변화 3개 성분, 회전 변화 3개 성분, 그리고 그리퍼를 제어하는 1개 성분으로 구성된다. 이를 시간 $t$에서의 행동 벡터 $a_t$로 나타내면 다음과 같다.
+**사전학습된 시각·언어 모델(VLM)을 로봇 행동 데이터로 FT하여, 현재의 이미지 관찰과 자연어 지시로부터 로봇의 다음 행동을 예측**한다.
+
+이때 **로봇의 행동을 action token으로 표현**하여, 언어 모델의 next-token prediction을 행동 예측에도 활용한다.
+
+OpenVLA에서는 로봇의 행동을 $[\Delta x, \Delta \theta, \Delta \mathrm{Grip}] \in R^7$으로 나타낸다. 여기서 $\Delta x$는 end-effector의 이동을 제어하는 3개 성분을, $\Delta \theta$는 회전을 제어하는 3개 성분을, $\Delta \mathrm{Grip}$은 그리퍼의 열림과 닫힘을 제어하는 1개 성분을 의미한다. 즉, 세 묶음으로 표현되어 있지만, 전체 행동 벡터는 총 7개의 성분으로 구성된다.
+
+예를 들어, 시간 $t$에서의 행동 벡터를 $a_t$로 표기하면 다음과 같다.
 
 $$
 a_t =
-[\Delta x_t,\Delta y_t,\Delta z_t,
-\Delta \phi_t,\Delta \theta_t,\Delta \psi_t,g_t]
+\left[
+\underbrace{\Delta x_t}_{3},
+\underbrace{\Delta \theta_t}_{3},
+\underbrace{\Delta \mathrm{Grip}_t}_{1}
+\right]
+\in \mathbb{R}^{7}
 $$
 
-여기서 $\Delta x_t$, $\Delta y_t$, $\Delta z_t$는 end-effector의 각 축 방향 이동량을, $\Delta \phi_t$, $\Delta \theta_t$, $\Delta \psi_t$는 세 회전 성분의 변화량을 의미한다. 마지막으로 $g_t$는 그리퍼의 열림과 닫힘을 제어하는 값이다.
+수식 아래의 숫자는 각 묶음에 포함된 성분의 개수를 나타낸다. 
 
-즉, 하나의 행동 벡터에는 로봇의 손끝을 어느 방향으로 얼마나 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨 있다.
+이동에 해당하는 $\Delta x_t$는 $x$, $y$, $z$ 방향의 세 성분으로 구성된다. 회전에 해당하는 $\Delta \theta_t$도 세 성분으로 구성되며, 각각 roll, pitch, yaw에 대응한다. 마지막 $\Delta \mathrm{Grip}\_t$는 그리퍼를 열거나 닫도록 제어하는 값이다.
 
-### 4. Limitations
+즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
+
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.04.02.png" alt=""><figcaption>Fig.2 Detailed architecture of OpenVLA</figcaption></figure>
+
+OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Action token 이란 무엇인지를 먼저 설명하고 각각을 알아본다. 
+
+##### 0. Action token
+
+이 글에서는 OpenVLA의 처리 과정을 여섯 구성 요소로 나누어 설명한다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
+
+**LLM에서 token은 텍스트를 표현하고 처리하는 데 사용하는 단위**이다. 
+
+Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 대응 관계에 따라 각 token을 정수 형태의 token ID로 변환한다. 이후 모델의 embedding layer가 각 token ID에 대응하는 벡터를 가져와, 모델이 처리할 수 있는 입력 표현을 만든다.
+
+자기회귀 언어 모델은 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 여기에서 token을 선택한다. 선택한 token을 이후 예측의 조건에 포함하면서 이 과정을 반복하는 방식이 autoregressive 생성이다.
+
+\*\*OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용한다.\*\* 이를 위해 로봇 행동의 각 성분값을 구간으로 이산화하고, 해당 구간을 기존 언어 모델 vocabulary의 token ID에 대응시킨다. 이렇게 행동 성분값을 나타내는 데 사용하는 token을 action token이라고 한다.
+
+즉, action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
+
+
+##### 1. Action tokenizer
+
+Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
+
+##### 2. Vision Encoder (DinoV2 + SigLIP)
+
+##### 3. MLP projector
+
+##### 4. Llama tokenizer
+
+##### 5. backbone LLM (Llama 2 7B)
+
+##### Action De-tokenizer
