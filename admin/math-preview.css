@@ -1,6 +1,7 @@
 [data-rich-text-preview] .cms-math-preview {
   color: inherit;
   white-space: pre-wrap;
+  vertical-align: baseline;
 }
 
 [data-rich-text-preview] .cms-math-preview[data-cms-math-display="true"] {
@@ -14,6 +15,13 @@
 [data-rich-text-preview] .cms-math-preview mjx-container {
   color: inherit;
   white-space: normal;
+  vertical-align: baseline;
+}
+
+/* Sveltia's universal top alignment also reaches MathJax's internal boxes.
+   Keep this reset weak so MathJax's own subscript/fraction offsets still win. */
+:where([data-rich-text-preview] .cms-math-preview) mjx-container :where(*) {
+  vertical-align: baseline;
 }
 
 [data-rich-text-preview] .cms-math-notice {

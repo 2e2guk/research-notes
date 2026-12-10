@@ -63,6 +63,26 @@ def main() -> int:
             source_before = page.locator('#source').input_value()
             editor_before = page.locator('#editor').inner_html()
 
+            def check_visible_math(target_page, selector):
+                """CHTML must actually draw glyphs, rather than expose only assistive MathML."""
+                target_page.evaluate('document.fonts.ready')
+                findings = target_page.locator(selector).evaluate_all('''nodes => nodes.map(node => {
+                  const container = node.querySelector('mjx-container');
+                  const math = container.querySelector('mjx-math');
+                  const glyphs = [...math.querySelectorAll('mjx-c')];
+                  return {
+                    display: container.getAttribute('display') === 'true',
+                    expectedDisplay: node.dataset.cmsMathDisplay === 'true',
+                    width: math.getBoundingClientRect().width,
+                    // U+2061..2064 are intentional invisible math operators.
+                    missingGlyphs: glyphs.filter(g => !/mjx-c206[1-4](?:\\s|$)/.test(g.className) && ['none','normal','""'].includes(
+                      getComputedStyle(g, '::before').content)).map(g => g.className),
+                  };
+                })''')
+                assert all(f['width'] > 0 and not f['missingGlyphs'] and
+                           f['display'] == f['expectedDisplay'] for f in findings), findings
+                return findings
+
             def show(md: str, count: int, name: str, host='preview'):
                 page.evaluate('async ([id,md]) => {window.show(id,md); await new Promise(requestAnimationFrame);}', [host,md])
                 page.wait_for_function('''([id,n]) => {
@@ -71,6 +91,7 @@ def main() -> int:
                     !host.querySelector('[data-cms-math-status="loading"]');
                 }''', arg=[host,count], timeout=45000)
                 assert page.locator(f'#{host} [data-mjx-error],#{host} mjx-merror').count()==0, name
+                check_visible_math(page, f'#{host} [data-cms-math]')
                 results.append(name)
 
             action = r'a_t = [\Delta x_t,\Delta y_t,\Delta z_t,\Delta \phi_t,\Delta \theta_t,\Delta \psi_t,g_t]'
@@ -160,6 +181,44 @@ def main() -> int:
                 if args.screenshots_dir:
                     page.locator('#preview [data-cms-math]').first.screenshot(path=str(args.screenshots_dir/'cms-actual-draft-equation.png'))
                 results.append('actual local user draft renders through real CMS pipeline')
+
+            # Initializing the real app injects its universal vertical-align:top reset.
+            # A manual-init renderer alone misses the interaction with MathJax layout.
+            styled_page = context.new_page()
+            styled_page.goto(base + '/admin/', wait_until='domcontentloaded')
+            styled_page.wait_for_function('window.CMS && window.CMSMathPreview')
+            styled_page.evaluate('''() => {
+              const fixture = document.createElement('div');
+              fixture.id = 'styled-preview';
+              fixture.setAttribute('role','document');
+              fixture.style.cssText = 'position:fixed;inset:20px;z-index:100000;background:#1b2024;color:#ddd;padding:30px;font:30px/1.6 system-ui;overflow:auto';
+              document.body.append(fixture);
+              const probe=document.createElement('span');probe.id='reset-probe';fixture.append(probe);
+            }''')
+            styled_page.wait_for_function("getComputedStyle(document.getElementById('reset-probe')).verticalAlign==='top'")
+            styled_page.evaluate("() => {window.disposeStyled=CMS.renderRichText(document.getElementById('styled-preview'),'Initial $x$.');}")
+            styled_page.wait_for_function("document.querySelector('#styled-preview [data-cms-math-status=ready]')", timeout=45000)
+            check_visible_math(styled_page, '#styled-preview [data-cms-math]')
+            styled_page.evaluate("window.initialMathStyle=document.getElementById('MJX-CHTML-styles')")
+            styled_markdown = ('7D robot action $[\\Delta X, \\Delta \\theta, \\Delta Grip]$ 으로 표현한다.\n\n'
+                               'Inline $a_t$, fraction $\\frac{a}{b}$ and $x^2$.\n\n$$\n' + matrix + '\n$$')
+            styled_page.evaluate('''md => {
+              window.disposeStyled();
+              window.disposeStyled=CMS.renderRichText(document.getElementById('styled-preview'),md);
+            }''', styled_markdown)
+            styled_page.wait_for_function("document.querySelectorAll('#styled-preview [data-cms-math-status=ready]').length===5", timeout=45000)
+            check_visible_math(styled_page, '#styled-preview [data-cms-math]')
+            assert styled_page.evaluate("document.getElementById('MJX-CHTML-styles')===window.initialMathStyle && window.initialMathStyle.sheet.cssRules.length>0")
+            alignment = styled_page.locator('#styled-preview .cms-math-preview[data-cms-math-display="false"]').evaluate_all('''nodes => nodes.map(node => ({
+              wrapper:getComputedStyle(node).verticalAlign,
+              container:getComputedStyle(node.querySelector('mjx-container')).verticalAlign,
+              math:getComputedStyle(node.querySelector('mjx-math')).verticalAlign,
+              assistive:[...node.querySelectorAll('mjx-assistive-mml')].every(m => getComputedStyle(m).position==='absolute' && getComputedStyle(m).clip!=='auto'),
+            }))''')
+            assert all(a['wrapper']==a['container']=='baseline' and a['math']!='top' and a['assistive'] for a in alignment), alignment
+            if args.screenshots_dir:
+                styled_page.locator('#styled-preview').screenshot(path=str(args.screenshots_dir/'cms-real-styles-preview.png'))
+            results.append('initialized CMS reset: inline baseline, visible CHTML, new glyphs and one connected stylesheet')
             assert not errors, errors
             browser.close()
     finally:

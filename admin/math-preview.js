@@ -151,7 +151,13 @@
         try {
           // Convert off-DOM, then replace this disposable preview placeholder only.
           // Unlike typeset(), conversion does not register detached previews in the MathItem list.
-          const output = await mathjax.tex2chtmlPromise(state.source, { display: state.display });
+          const metrics = mathjax.getMetricsFor(node, state.display);
+          const output = await mathjax.tex2chtmlPromise(state.source, { ...metrics, display: state.display });
+          // String conversion does not install CHTML's layout/font CSS automatically.
+          // Refresh after conversion so newly used glyphs and structures get styles too.
+          // Keep the existing sheet connected: MathJax adds adaptive rules via CSSOM.
+          const stylesheet = mathjax.chtmlStylesheet();
+          if (!stylesheet.isConnected) document.head.append(stylesheet);
           if (eligible(node) && states.get(node) === state) {
             node.replaceChildren(output);
             node.dataset.cmsMathStatus = "ready";
