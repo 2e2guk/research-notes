@@ -93,7 +93,7 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 이를 통해 **“더 적은 GPU 메모리로 모델을 실행하면서도 수행 성능을 유지할 수 있는가?”** 를 확인한다. 이 내용은 5.4절에서 다룬다.
 
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다. 
-OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 이상 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt=""><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
+OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt=""><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
 
 ***
 
@@ -101,7 +101,7 @@ OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
 
-**OpenVLA**는 시각·언어·행동 모델(VLA)을 기반으로 다양한 작업과 로봇 환경을 다루는 범용 로봇 조작 정책(generalist robot manipulation policy)이다. 
+**OpenVLA**는 VLM을 기반으로 하는 VLA로, 다양한 작업과 로봇 환경을 다루는 범용 로봇 조작 정책(generalist robot manipulation policy)이다. 
 
 **사전학습된 시각·언어 모델(VLM)을 로봇 행동 데이터로 FT하여, 현재의 이미지 관찰과 자연어 지시로부터 로봇의 다음 행동을 예측**한다.
 
@@ -145,15 +145,13 @@ Autoregressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 �
 
 즉, **action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현**한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
 
-OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
+OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 데이터셋, gripper를 제외한 6개 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
 
 이후에, [-1, 1]을 256개 구간으로 나누고, Action tokenizer 가, normalized 7D robot action 을 받아, 몇 번째 구간에 해당하는지 구하고, 해당 구간의 token ID 를 반환한다.
 
 **Action token은, 이렇게 만들어진 256개 구간들을 의미하는 token**이다.
 
 각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
-
-OpenVLA의 구성 요소는 크게 6개이다. 각각을 알아보기 전에, Action token 이란 무엇인지를 먼저 설명하고 각각을 알아본다. 
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.33.15.png)
 
@@ -165,7 +163,7 @@ Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행�
 
 정규화된 7D robot action을 받아, [-1, 1]을 256개 구간으로 나눈 구간 중, 몇 번째 구간에 해당하는지 구한다. 
 
-그 구간을 $x$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개 에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
+그 구간을 $k$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개 에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
 
 $\text{action token ID} = 32000-k, \qquad k\in\\{1,\ldots,256\\}$
 
