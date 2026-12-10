@@ -34,9 +34,13 @@
 {% endif %}
 
 {% comment %}
-  Keep the al_folio_core 1.0.15 footer above unchanged. The article TOC runs before
+  Keep the al_folio_core 1.0.15 footer above unchanged. Post typography is shared
+  by all posts, including posts without a TOC. The article TOC runs before
   common.js's DOMContentLoaded handler and owns only the post's navigation.
 {% endcomment %}
+{% if page.layout == 'post' %}
+  <link rel="stylesheet" href="{{ '/assets/css/article-typography.css' | relative_url | bust_file_cache }}">
+{% endif %}
 {% if page.layout == 'post' and page.toc and page.toc.sidebar %}
   <link rel="stylesheet" href="{{ '/assets/css/article-toc.css' | relative_url | bust_file_cache }}">
   <script defer src="{{ '/assets/js/article-toc.js' | relative_url | bust_file_cache }}"></script>

@@ -69,6 +69,7 @@ class FixtureHandler(SimpleHTTPRequestHandler):
 <script>window.CMS_MANUAL_INIT=true</script>
 <link rel="stylesheet" href="/admin/math-preview.css">
 <link rel="stylesheet" href="/admin/math-editor.css">
+<link rel="stylesheet" href="/admin/reading-preview.css">
 </head><body><script src="/admin/vendor/sveltia-cms.js"></script>
 <script src="/admin/math-preview.js"></script><script src="/admin/math-editor.js"></script>
 <script>CMS.init({config:''' + json.dumps(CONFIG) + '''});</script></body></html>''')

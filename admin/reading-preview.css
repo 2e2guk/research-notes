@@ -1,0 +1,61 @@
+/* Match the blog's reading hierarchy without changing stored Markdown.
+   Both normal-mode Cmd+B and existing **bold** remain ordinary <strong>. */
+:root {
+  --cms-reading-emphasis: #17623f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cms-reading-emphasis: #81d4aa;
+  }
+}
+
+:root[data-theme="dark"] {
+  --cms-reading-emphasis: #81d4aa;
+}
+
+/* The root and body scope intentionally outranks the CMS's injected preview
+   reset. It does not reach toolbar controls or equation dialog fields. */
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) {
+  font-weight: 400;
+  line-height: 1.85;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > p {
+  margin-block: 0 1.35em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) :is(strong, b) {
+  color: var(--cms-reading-emphasis);
+  font-weight: 700;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 2.25rem 0.8em;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > :is(h1, h2, h3) {
+  margin-block: 3rem 0.9em;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) :is(h1, h2, h3, h4, h5, h6) :is(strong, b) {
+  color: inherit;
+  font-weight: inherit;
+}
+
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h1 { font-size: 2.3em; }
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h2 { font-size: 2em; }
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h3 { font-size: 1.75em; }
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h4 { font-size: 1.5em; }
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h5 { font-size: 1.25em; }
+html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h6 { font-size: 1.125em; }

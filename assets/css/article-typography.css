@@ -1,0 +1,128 @@
+/* Shared paper-review typography. Semantic Markdown (including CMS Cmd+B)
+   stays unchanged; these rules apply to every standard blog post. */
+.post {
+  --article-emphasis-color: #17623f;
+}
+
+html[data-theme="dark"] .post {
+  --article-emphasis-color: #81d4aa;
+}
+
+.post .post-header {
+  margin-bottom: 2.5rem;
+}
+
+.post .post-header .post-title {
+  font-size: clamp(2rem, 4.5vw, 2.65rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  margin-bottom: 0.75rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.post #markdown-content {
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.85;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.post #markdown-content p {
+  margin: 0 0 1.35em;
+  line-height: inherit;
+}
+
+.post #markdown-content :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 2.25rem;
+  margin-bottom: 0.8em;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  color: var(--global-text-color);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.post #markdown-content h1 { font-size: 2.25rem; }
+.post #markdown-content h2 { font-size: 2rem; }
+.post #markdown-content h3 { font-size: 1.75rem; }
+.post #markdown-content h4 { font-size: 1.5rem; }
+.post #markdown-content h5 { font-size: 1.25rem; }
+.post #markdown-content h6 { font-size: 1.125rem; }
+
+.post #markdown-content :is(h1, h2, h3) {
+  margin-top: 3rem;
+  margin-bottom: 0.9em;
+}
+
+.post #markdown-content > :first-child {
+  margin-top: 0;
+}
+
+/* A long inline equation can also occupy its own paragraph in CMS content.
+   Scroll its paragraph instead of widening the whole mobile page. This leaves
+   the inline math element and its baseline unchanged. */
+.post #markdown-content p:has(> mjx-container:only-child) {
+  overflow-x: auto;
+}
+
+.post #markdown-content :is(strong, b) {
+  font-weight: 700;
+  color: var(--article-emphasis-color);
+}
+
+/* Headings already carry visual hierarchy; nested Cmd+B must not weaken them
+   or turn whole section titles into body-text emphasis. */
+.post #markdown-content :is(h1, h2, h3, h4, h5, h6) :is(strong, b) {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.post #markdown-content :is(ul, ol) {
+  margin-top: 0;
+  margin-bottom: 1.35em;
+  padding-inline-start: 1.65em;
+}
+
+.post #markdown-content li + li {
+  margin-top: 0.45em;
+}
+
+.post #markdown-content li > p {
+  margin-bottom: 0.65em;
+}
+
+.post #markdown-content li > :is(ul, ol) {
+  margin-top: 0.45em;
+  margin-bottom: 0.65em;
+}
+
+.post #markdown-content figure {
+  margin-block: 1.75em;
+}
+
+.post #markdown-content figcaption {
+  margin-top: 0.65em;
+  font-size: 0.875em;
+  line-height: 1.65;
+}
+
+.post #markdown-content blockquote {
+  margin-block: 1.5em;
+}
+
+.post #markdown-content blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .post #markdown-content { font-size: 1rem; }
+  .post #markdown-content h1 { font-size: 1.9rem; }
+  .post #markdown-content h2 { font-size: 1.75rem; }
+  .post #markdown-content h3 { font-size: 1.5rem; }
+  .post #markdown-content h4 { font-size: 1.3125rem; }
+  .post #markdown-content h5 { font-size: 1.1875rem; }
+}
