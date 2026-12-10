@@ -42,6 +42,8 @@ jobs:
         run: node scripts/check_reading_catalog.cjs
       - name: Verify article table of contents
         run: node scripts/check_article_toc.cjs
+      - name: Verify authored ordered-list start numbers
+        run: bundle exec ruby scripts/check_ordered_list_starts.rb
       - name: Build site
         env:
           JEKYLL_ENV: production

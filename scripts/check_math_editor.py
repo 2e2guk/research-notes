@@ -39,7 +39,7 @@ CONFIG = {
         'fields': [
             {'name': 'title', 'widget': 'string'},
             {'name': 'body', 'widget': 'richtext', 'modes': ['rich_text', 'raw'],
-             'editor_components': ['image', 'code-block', 'table', 'hr', 'math-inline', 'math-block']},
+             'editor_components': ['image', 'code-block', 'table', 'hr', 'math-inline', 'math-block', 'text-color']},
         ],
     }],
 }
@@ -70,8 +70,11 @@ class FixtureHandler(SimpleHTTPRequestHandler):
 <link rel="stylesheet" href="/admin/math-preview.css">
 <link rel="stylesheet" href="/admin/math-editor.css">
 <link rel="stylesheet" href="/admin/reading-preview.css">
+<link rel="stylesheet" href="/admin/text-color-dialog.css">
+<link rel="stylesheet" href="/admin/text-color-editor.css">
 </head><body><script src="/admin/vendor/sveltia-cms.js"></script>
 <script src="/admin/math-preview.js"></script><script src="/admin/math-editor.js"></script>
+<script src="/admin/text-color-dialog.js"></script><script src="/admin/text-color-editor.js"></script>
 <script>CMS.init({config:''' + json.dumps(CONFIG) + '''});</script></body></html>''')
         if path in routes:
             mime, body = routes[path]
