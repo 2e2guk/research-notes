@@ -121,7 +121,7 @@ $$
 
 즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
 
-여기서는 OpenVLA의 architecture를 **여섯 구성 요소**로 나누어 설명한다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
+여기서는 OpenVLA의 architecture를 **여섯 구성 요소**로 나누어 설명한다. 6개 요소 각각이 순차적으로 연결되는 것은 아니다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
 
 ##### **Action token**
 
@@ -209,7 +209,7 @@ OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. back
 
 ##### **6. Action De-tokenizer + 역정규화**
 
-**7D action token ID** **$\rightarrow$** **7D robot action vector (하나의 행동 예측 시)**
+**7D action token ID** $\rightarrow$ **7D robot action vector (하나의 행동 예측 시)**
 
 **Action De-tokenizer 는, LLM이 출력한 action token 을 입력으로 받아서, 실제 7D robot action을 반환**한다.
 
