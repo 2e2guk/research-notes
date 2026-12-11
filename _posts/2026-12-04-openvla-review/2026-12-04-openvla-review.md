@@ -249,17 +249,44 @@ $\rightarrow$ Octo training dataset의 비율을 활용하여, heuristic 한 비
 
 다만 data 혼합 비율은 전체 training procedure에서 고정되어 있지는 않았는데, 저자들이 새롭게 추가한, DROID dataset(10%)의 action token prediction accuracy가 학습 내내 낮게 유지되는 경향이 있어, DROID dataset의 다양성을 충분히 학습하려면, 더 큰 모델이나, 너 높은 혼합 비중이 필요하다고 설명하였다. 
 
-
 최종 모델의 품질을 고려하여, 마지막 1/3 의 학습에선 DROID dataset을 제외하고, 10%의 비율은 나머지 dataset들에 균등하게 분배하였다. 
 
 ##### 3.2 Training objective
 
-OpenVLA는 현재 image, 자연어 instruction, 
+**OpenVLA는** pre-trained Prismatic VLM 을 기반으로, image observation과 자연어 instruction 을 입력으로 받아, **demonstration data에 기록된 action 을 예측하도록 학습**한다. 
+
+**OpenVLA는 연속적인 action을 정답 action token 으로 변환하고, teacher forcing을 적용한 next-token prediction과 CE loss 를 이용해 모델을 FT**한다.
+
+이 절에서는 prismatic VLM을 이용해, OpenVLA 를 학습하는 Full-FT 과정을 설명한다.
+
+###### 3.2.1 Demonstration data $\rightarrow$ 정답 action token
+
+demonstration data의 한 시점에서 사용하는 학습 정보를, 다음과 같이 표현할 수 있다. 
+
+$$ (I_t, \ell, \mathbf{a_t}) $$
+
+여기서 $I_t$는 시간 $t$의 image observation, $\ell$은 수행할 작업을 나타내는 자연어 instruction, $\mathbf{a_t}$는 해당 시점의 action vector 이다.
+
+**$\mathbf{a_t}$는 모델이 예측한 action이 아니라, demonstration data에 이미 기록되어 있는 정답 action**이다. 이를 **action tokenizer를 통해 action token으로 변환**하여 학습에 사용할 정답을 만든다.
+
+###### 3.2.2 Teacher forcing을 적용한 Next-token prediction
+
+시간 $t$의 행동 벡터 $\mathbf{a_t}$를 변환하여 얻은 정답 action token의 sequence 를 다음과 같이 나타낸다.
+
+$$
+\mathbf{y}_{t} = \left(y_{t,1}, y_{t,2}, \ldots, y_{t,7}\right)
+$$
+
+여기서 t는 demonstration의 시간 index 이고, 두번째 아래첨자는 해당 시점의 action 을 구성하는 7개 token 중에서 몇 번째 token 인지를 나타낸다. 
+
+$\mathbf{y}_{t}$의 각 항은, action vector의 각 성분에 대응하는 **정답 token ID**이다.
 
 ##### 3.3 Training setup
 
-### 4. Experiments
+### 4. Inference
 
-### 5. Limitations
+### 5. Experiments
 
-### 6. Unsolved questions
+### 6. Limitations
+
+### 7. Unsolved questions
