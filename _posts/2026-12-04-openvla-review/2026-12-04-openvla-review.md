@@ -44,7 +44,7 @@ OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문
 
 다만, OpenVLA는 기존 pretrained model을 기반으로 만들어진 모델이며, **그 위에서 OpenVLA를 학습하고 활용하는 데 필요한 자료를 공개한다.**
 
-### **2. Problem #2**
+#### **2. Problem #2**
 
 사전학습된 VLA를 새로운 로봇, 환경, 작업에 적용할 때에는 추가적인 adapt가 필요할 수 있다. 이러한 경우, 목표 환경의 로봇 시연 데이터를 이용해 모델을 FT(Fine-Tuning)하고, 실제 하드웨어(로봇)에서 실행할 수 있도록 준비해야 한다.
 
@@ -54,7 +54,7 @@ OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문
 
 OpenVLA가 해결하고자 하는 상황은, **추가 적응이 필요한 상황에서, 어떤 방법으로 데이터와 계산 자원의 부담을 줄이면서 필요한 성능을 얻을 것인가**이다.
 
-##### **2.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
+##### **1.2.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
 
 모델이 공개되어 있어도, 자신의 로봇과 작업에 적용하는 데 필요한 데이터·계산 자원·실행 환경의 요구사항이 높으면 실제로 활용하기 어려울 수 있다.
 
@@ -62,7 +62,7 @@ OpenVLA가 해결하고자 하는 상황은, **추가 적응이 필요한 상황
 
 따라서 **모델에 접근할 수 있는가**와 **그 모델을 자신의 환경에서 감당할 수 있는 비용으로 학습하고 실행할 수 있는가**는 별개의 문제다. 공개된 VLA가 실제 연구와 로봇 응용에 활용되려면, 성능뿐 아니라 적응과 실행에 필요한 자원도 함께 검토해야 한다.
 
-##### **2.2 어떻게 해결하는가?**
+##### **1.2.2 어떻게 해결하는가?**
 
 OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT하여, 새로운 로봇 셋업과 task에 adapt시키는 효율적인 FT 방법을 평가한다. 이때 FT 자체가 항상 저렴하거나 효율적인 것은 아니므로, 다음 세 가지를 구분하여 검증한다.
 
@@ -85,7 +85,7 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 이를 통해 **“더 적은 GPU 메모리로 모델을 실행하면서도 수행 성능을 유지할 수 있는가?”** 를 확인한다. 이 내용은 5.4절에서 다룬다.
 
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다. 
-OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 8배 절약하면서도, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)
+OpenVLA에서, 비교한 FT방법 중 성능과 학습 메모리 요구량 사이에서 가장 좋은 절충안을 보인 방법은 **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 1/8 수준이며, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt=""><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
 
@@ -143,7 +143,7 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 이후에, [-1, 1]을 256개 구간으로 나누고, Action tokenizer 가, normalized 7D robot action 을 받아, 몇 번째 구간에 해당하는지 구하고, 해당 구간의 token ID 를 반환한다.
 
-**Action token은, 이렇게 만들어진 256개 구간들을 의미하는 token**이다.
+**Action token은, 이산화(256개)된 행동값의 특정 구간을 나타내며, 모든 행동 성분에 같은 action token ID를 부여**한다.
 
 각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
 
@@ -177,7 +177,7 @@ input image는, DinoV2, SigLIP image encoder 를 각각 통과해, image represe
 왜 dual image encoder 구조를 채택하는가? 
 
 $\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. DinoV2는 image 자체를 이용하는 Self-supervised 방법으로 학습해, text label 없이도 image의 구조와 patch-level 시각 정보를 표현하도록 학습하며,
- SigLIP은 image, text pair를 이용해 Contrastive learning 방법으로 학습해, language representation 과 연결되는 image representation 및 그 representation 을 추출하는 방법을 학습한다.
+ SigLIP은 image, text pair의 대응 관계를 pairwise sigmoid loss로 학습해, language representation 과 연결되는 image representation 및 그 representation 을 추출하는 방법을 학습한다.
 
 **OpenVLA의 dual encoder 구조는, 이렇게 서로 다른 학습 방식으로 얻은 image representation 을 결합해, image 이해 능력을 보완하려는 설계**이다.
 
@@ -185,7 +185,7 @@ $\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. Dino
 
 **Concatenated image representation** $\rightarrow$ **LLM input image embedding**
 
-Dual vision encoder에서 추출한 **image representation을, LLM의 feature space 로 mapping** 해 준다. 
+Dual vision encoder에서 추출한 **image representation을,** sequence-wise concat 한 후에, **LLM의 feature space 로 mapping** 해 준다. 
 
 왜 MLP projector 를 설계하였는가?
 
@@ -201,15 +201,15 @@ OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. back
 
 **image emebdding, text embedding** $\rightarrow$ **Next token ID**
 
-**backbone LLM**인 Llama 2 7B은, dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embeddig과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding 을 입력으로 받아,** LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, Softmax 를 취해 Token별 확률분포로 변환한 후, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
+**backbone LLM**인 Llama 2 7B은, dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embeddig과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding 을 입력으로 받아,** LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, 이 logit들을 기반(Softmax 를 취해 Token별 확률분포로 변환)으로, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
 
 **로봇의 다음 행동을 한 번 예측할 때, 생성되는 action token의 개수는 7이다**.(code level 에서 생성 token 최대 수를 7로 제한)
 
-action token의 각 성분은, 7D robot action의 각 성분과 일대일 대응된다.
+7개 action token 각각은, 7D robot action의 각 성분과 일대일 대응된다.
 
-##### **6. Action De-tokenizer**
+##### **6. Action De-tokenizer + 역정규화**
 
-**7D action token ID** $\rightarrow$ **7D robot action vector (하나의 행동 예측 시)**
+**7D action token ID** **$\rightarrow$** **7D robot action vector (하나의 행동 예측 시)**
 
 **Action De-tokenizer 는, LLM이 출력한 action token 을 입력으로 받아서, 실제 7D robot action을 반환**한다.
 
