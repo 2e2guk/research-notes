@@ -78,6 +78,8 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 
 이를 통해 **“학습 자원의 부담을 줄이면서도 필요한 로봇 수행 성능을 유지할 수 있는가?”** 를 확인한다.
 
+OpenVLA에서, 비교한 FT방법 중 성능과 학습 메모리 요구량 사이에서 가장 좋은 절충안을 보인 방법은 **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 1/8 수준이며, 성능은 거의 동일한 수준을 유지한다.
+
 3. 메모리 효율적인 추론
 
 학습된 모델을 실행할 때 필요한 GPU 메모리를 줄이기 위해 quantization을 적용하고, 메모리 사용량과 로봇 수행 성능에 미치는 영향을 평가한다.
@@ -85,9 +87,6 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 이를 통해 **“더 적은 GPU 메모리로 모델을 실행하면서도 수행 성능을 유지할 수 있는가?”** 를 확인한다. 이 내용은 5.4절에서 다룬다.
 
 이 과정에서 OpenVLA는 기존 미세조정·양자화 기법을 VLA에 적용하고 비교하여, **어떤 선택이 성능과 자원 요구량 사이에서 유리한 절충을 제공하는지** 실험적으로 제시한다. 
-OpenVLA에서, 비교한 FT방법 중 성능과 학습 메모리 요구량 사이에서 가장 좋은 절충안을 보인 방법은 **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 1/8 수준이며, 성능은 거의 동일한 수준을 유지한다. (하단 Table 1. 참조)
-
-<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-10%2023.17.29.png" alt=""><figcaption>Table 1. OpenVLA에서의 parameter efficient FT 방법론들의 비교.</figcaption></figure>
 
 ***
 
@@ -221,9 +220,41 @@ OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. back
 
 ### 3. Training setup
 
+이 절에서는 OpenVLA의 학습 과정에서, 어떤 dataset 을 사용하는지, training objective 는 무엇인지, 실제 학습 시 어떤 setup을 사용했는지를 알아본다.
+
 ##### 3.1 Training Data
 
+OpenVLA는, 다양한 robot setup에서도 별도의 adaptation 없이 잘 동작하며, 새로운 robot setup 에서도 효율적인 FT를 통해서 잘 adapt 할 수 있어야 한다. 
+
+이를 위해서, OpenVLA 는 Open-X-Embodiment(OpenX) 라는 dataset 을 사용한다. 
+
+**OpenX는, 여러 출처의 robot dataset을 공통된 저장 형식으로 모은 data 모음**이며, 각 dataset 에는, 다양한 task 를 수행한 demonstration trajectory 가 포함되어 있다. task의 정의와 분류 방식은 각 dataset 마다 다르지만, **OpenVLA는 demonstration 에 연결된 자연어 instrruction을 작업 조건으로 활용**한다. 
+
+모델은 현재 이미지 관측과 instruction 을 입력받아, 해당 task 를 수행하는 demonstration trajectory 를 action token으로 예측하도록 학습된다. 
+
+**OpenX를 OpenVLA training dataset 으로 구성할 때에는, 다양한 robot embodiment , scene, task 를 최대한 잘 포착**할 수 있도록 한다. 
+
+OpenVLA 에서는 다음 기준에 따라서 **OpenX dataset을 정제해, 970K robot demonstration episode** 를 모은다.
+
+1. Training data는 일관된 입출력 형식을 가질 것
+$\rightarrow$ 1. maniplation data 일 것
+$\rightarrow$ 2. 작업 장면을 외부에서 관찰하는 최소 1개 이상의 3인칭 카메라가 존재할 것
+$\rightarrow$ 3. single arm의 end-effector 를 기준으로 제어하는 dataset일 것.
+2. 최종 training data mixture 는 embodiment, scene, task 전반에 걸쳐, 균형잡힌 혼합 비율을 가져야 할 것
+$\rightarrow$ Octo training dataset의 비율을 활용하여, heuristic 한 비율로 데이터를 혼합한다. 자세한 혼합 비율은 하단 Table 2 에 나와 있다. 
+
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2013.16.31.png" alt=""><figcaption>Table 2. OpenVLA training dataset mixture proportion(OpenX)</figcaption></figure>
+
+**OpenVLA 는 이렇게 OpenX dataset을, 상기한 필터링 기준, 혼합 비율을 적용해, 970K demonstration episode 를 구성하며, dataset 혼합 비율을 따라 sampling** 한다. 
+
+다만 data 혼합 비율은 전체 training procedure에서 고정되어 있지는 않았는데, 저자들이 새롭게 추가한, DROID dataset(10%)의 action token prediction accuracy가 학습 내내 낮게 유지되는 경향이 있어, DROID dataset의 다양성을 충분히 학습하려면, 더 큰 모델이나, 너 높은 혼합 비중이 필요하다고 설명하였다. 
+
+
+최종 모델의 품질을 고려하여, 마지막 1/3 의 학습에선 DROID dataset을 제외하고, 10%의 비율은 나머지 dataset들에 균등하게 분배하였다. 
+
 ##### 3.2 Training objective
+
+OpenVLA는 현재 image, 자연어 instruction, 
 
 ##### 3.3 Training setup
 
