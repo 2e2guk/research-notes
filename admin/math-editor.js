@@ -169,6 +169,69 @@
     return wrapper;
   }
 
+  function keepBlockCaretAfterApply(host) {
+    const dialog = host.closest("dialog");
+    const keyPath = host.closest("[data-key-path]")?.dataset.keyPath;
+    if (!dialog || !keyPath?.endsWith(":tex")) return () => {};
+    const prefix = keyPath.slice(0, -"tex".length);
+    const block = Array.from(document.querySelectorAll('[data-component-name="x-math-block"]'))
+      .find(node => node.dataset.keyPathPrefix === prefix);
+    const root = block?.closest('[data-lexical-editor="true"]');
+    if (!root) return () => {};
+    let applying = false;
+    let caret;
+    const restoreRange = () => {
+      if (!caret?.startContainer.isConnected || !root.isConnected) return false;
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(caret);
+      return true;
+    };
+    const prepareRange = () => {
+      if (!applying || !block.isConnected) return;
+      caret = document.createRange();
+      // Native block insertion already creates the following paragraph. An
+      // existing block can also be last, so keep that case at its boundary.
+      let next = block.nextElementSibling;
+      while (next?.hasAttribute("data-lexical-decorator-boundary")) next = next.nextElementSibling;
+      if (next && next.getAttribute("contenteditable") !== "false") caret.selectNodeContents(next);
+      else caret.setStartAfter(block);
+      caret.collapse(true);
+      restoreRange();
+    };
+    const rememberAction = (event) => {
+      const button = event.target.closest?.("button");
+      if (button && dialog.contains(button)) applying = button.classList.contains("primary");
+    };
+    const cancel = () => { applying = false; caret = undefined; };
+    const beforeClose = (event) => {
+      if (event.newState === "closed") prepareRange();
+    };
+    const afterClose = () => {
+      if (!applying) return;
+      // Closing confirms native validation succeeded. Set the browser range
+      // before focus: focusing an editor with the dialog's range otherwise
+      // makes Sveltia select its first paragraph. This also claims focus before
+      // the native dialog's deferred opener restoration, without moving scroll.
+      if (!caret) prepareRange();
+      if (restoreRange()) {
+        root.focus({ preventScroll: true });
+        restoreRange();
+      }
+      cancel();
+    };
+    dialog.addEventListener("click", rememberAction, true);
+    dialog.addEventListener("cancel", cancel);
+    dialog.addEventListener("beforetoggle", beforeClose);
+    dialog.addEventListener("close", afterClose);
+    return () => {
+      dialog.removeEventListener("click", rememberAction, true);
+      dialog.removeEventListener("cancel", cancel);
+      dialog.removeEventListener("beforetoggle", beforeClose);
+      dialog.removeEventListener("close", afterClose);
+    };
+  }
+
   // A multiline component uses Sveltia's native dialog. Its draft buffering,
   // cancellation, new-node removal and undo handling stay with the CMS.
   const React = CMS.React;
@@ -190,7 +253,8 @@
         onChange: (tex) => change.current(`\n${tex}\n`),
       });
       host.current.replaceChildren(editor.root);
-      return () => { editor.dispose(); host.current?.replaceChildren(); };
+      const releaseCaret = keepBlockCaretAfterApply(host.current);
+      return () => { releaseCaret(); editor.dispose(); host.current?.replaceChildren(); };
       // Native dialog remounts this control for each editing session. Do not reset
       // textarea selection on every controlled-value update while typing.
     }, [forID]);
@@ -216,5 +280,5 @@
     toBlock: ({ tex = "\nx^2\n" } = {}) => `$$${tex}$$`,
     toPreview: (data) => equationPreview(data, true),
   });
-  window.CMSMathEditor = Object.freeze({ version: 1 });
+  window.CMSMathEditor = Object.freeze({ version: 2 });
 })();
