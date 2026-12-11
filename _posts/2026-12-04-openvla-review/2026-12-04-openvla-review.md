@@ -142,7 +142,7 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 이후에, [-1, 1]을 256개 구간으로 나누고, Action tokenizer 가, normalized 7D robot action 을 받아, 몇 번째 구간에 해당하는지 구하고, 해당 구간의 token ID 를 반환한다.
 
-**Action token은, 이산화(256개)된 행동값의 특정 구간을 나타내며, 모든 행동 성분에 같은 action token ID를 부여**한다.
+**Action token은, 이산화(256개)된 행동값의 특정 구간을 나타내며, 모든 행동 성분은 같은 action token ID 집합을 공유**한다.
 
 각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
 
@@ -184,7 +184,7 @@ $\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. Dino
 
 **Concatenated image representation** $\rightarrow$ **LLM input image embedding**
 
-Dual vision encoder에서 추출한 **image representation을,** sequence-wise concat 한 후에, **LLM의 feature space 로 mapping** 해 준다. 
+Dual vision encoder에서 추출한 **image representation을,** channel-wise concat 한 후에, **LLM의 feature space 로 mapping** 해 준다. 
 
 왜 MLP projector 를 설계하였는가?
 
@@ -249,7 +249,7 @@ $\rightarrow$ Octo training dataset의 비율을 활용하여, heuristic 한 비
 
 다만 data 혼합 비율은 전체 training procedure에서 고정되어 있지는 않았는데, 저자들이 새롭게 추가한, DROID dataset(10%)의 action token prediction accuracy가 학습 내내 낮게 유지되는 경향이 있어, DROID dataset의 다양성을 충분히 학습하려면, 더 큰 모델이나, 너 높은 혼합 비중이 필요하다고 설명하였다. 
 
-최종 모델의 품질을 고려하여, 마지막 1/3 의 학습에선 DROID dataset을 제외하고, 10%의 비율은 나머지 dataset들에 균등하게 분배하였다. 
+최종 모델의 품질을 고려하여, 마지막 1/3 의 학습에선 DROID dataset을 제외하고, 10%의 비율은 나머지 dataset들에 분배하였다. 
 
 ##### 3.2 Training objective
 
@@ -279,9 +279,22 @@ $$
 
 여기서 t는 demonstration의 시간 index 이고, 두번째 아래첨자는 해당 시점의 action 을 구성하는 7개 token 중에서 몇 번째 token 인지를 나타낸다. 
 
-$\mathbf{y}_{t}$의 각 항은, action vector의 각 성분에 대응하는 **정답 token ID**이다.
+$\mathbf{y}_{t}$의 각 항 $y_{t,j}$ 는 action vector의 각 성분에 해당하는 **정답 token ID**이다. 
 
-OpenVLA는 image, instruction과 함께, 이전 **action token 들을 조건으로, 다음 action token을 예측**한다.
+OpenVLA는 image, instruction과 함께, **같은 시점의 action을 구성하는 token 중 앞서 위치한 action token들을 조건으로, 다음 action token을 예측**한다.
+
+이때 앞선 action token들의 sequence를 $y_{t,<j}$로 나타내면 다음과 같다.
+
+$$
+
+y_{t,<j} = \left(y_{t,1}, y_{t,2}, \ldots, y_{t,j-1}\right)
+$$
+
+그리고, OpenVLA가 다음 action token에 부여하는 확률 $p_{\Theta}$은 다음과 같이 표현할 수 있다.
+
+$$
+p_{\theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
+$$
 
 이때, **training 시에는, 이전 token 들에, 모델의 예측값 대신 정답 action token 을 사용하며, 이를 teacher forcing** 이라고 한다.
 
@@ -293,7 +306,7 @@ OpenVLA는 image, instruction과 함께, 이전 **action token 들을 조건으�
 
 LLM이 계산한 hidden vector는 LM head를 거쳐, vocabulary 전체에 대한 logit들로 변환된다. 이후에는 이 logit들로부터 **각 token ID의 예측 확률을 계산하고, 정답 token ID에 부여한 확률을 이용해, CE loss 를 계산**한다.
 
-시간 $t$ 의 $j$ 번째 정답 행동 토큰에 대한 loss는 다음과 같다.
+시간 $t$ 의 $j$ 번째 정답 행동 토큰 하나에 대한 loss는 다음과 같다.
 
 $$
 \mathcal{L}_{t,j} = -\log p_{\Theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
@@ -301,7 +314,17 @@ $$
 
 정답 token에 부여한 확률이 높을수록 loss는 작아지고, 정답 token에 부여한 확률이 낮을수록 loss는 커진다. 
 
-따라서 **모델은 image, instruction, 그리고 이전의 정답 action token 들이 주어진 상태로, 바로 다음 action token으로 정답 action token 을 예측할 확률이 높아지도록 parameter $\Theta$ 를 학습**시킨다.
+따라서 **모델은 image, instruction, 그리고 이전의 정답 action token 들이 주어진 상태로, 바로 다음 action token으로 정답 action token 을 예측할 확률이 높아지도록 parameter** $\Theta$ **를 학습**시킨다.
+
+실제 학습 시에는, batch에 포함된 sample들의 **유효한 정답 token 위치에 대한 CE loss를 평균**내어 최적화한다. 각 sample이 7개의 action token으로 구성된다면 총 7B개 위치를, EOS까지 포함한다면 총 8B개 위치를 평균낸다. 여기서 B는 batch size이며, prompt, image token, padding 등 loss 계산에서 제외하도록 지정된 위치는 평균에 포함하지 않는다.
+
+$$
+\mathcal{L}_{t}^{\mathrm{action}} = \frac{1}{7}\sum_{j=1}^{7}\mathcal{L}_{t,j}
+$$
+
+$$
+\mathcal{L}_{\mathrm{batch}}^{\mathrm{action}} = \frac{1}{B}\sum_{b=1}^{B}\left(\frac{1}{7}\sum_{j=1}^{7}\mathcal{L}_{b,j}\right) = \frac{1}{7B}\sum_{b=1}^{B}\sum_{j=1}^{7}\mathcal{L}_{b,j}
+$$
 
 실제 Code 상으로는, \<EOS> token까직 학습의 대상이며, EOS까지 포함하면, 
 
@@ -320,4 +343,6 @@ $$
 
 ### 6. Limitations
 
-### 7. Unsolved questions
+### 7. Questions
+
+##### 7.1 꼭 Next-token generation 을 사용해야 하는가?
