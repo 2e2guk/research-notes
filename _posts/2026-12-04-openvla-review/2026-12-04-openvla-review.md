@@ -267,7 +267,7 @@ $$ (I_t, \ell, \mathbf{a_t}) $$
 
 여기서 $I_t$는 시간 $t$의 image observation, $\ell$은 수행할 작업을 나타내는 자연어 instruction, $\mathbf{a_t}$는 해당 시점의 action vector 이다.
 
-**$\mathbf{a_t}$는 모델이 예측한 action이 아니라, demonstration data에 이미 기록되어 있는 정답 action**이다. 이를 **action tokenizer를 통해 action token으로 변환**하여 학습에 사용할 정답을 만든다.
+$\mathbf{a_t}$**는 모델이 예측한 action이 아니라, demonstration data에 이미 기록되어 있는 정답 action**이다. 이를 **action tokenizer를 통해 action token으로 변환**하여 학습에 사용할 정답을 만든다.
 
 ###### 3.2.2 Teacher forcing을 적용한 Next-token prediction
 
@@ -280,6 +280,37 @@ $$
 여기서 t는 demonstration의 시간 index 이고, 두번째 아래첨자는 해당 시점의 action 을 구성하는 7개 token 중에서 몇 번째 token 인지를 나타낸다. 
 
 $\mathbf{y}_{t}$의 각 항은, action vector의 각 성분에 대응하는 **정답 token ID**이다.
+
+OpenVLA는 image, instruction과 함께, 이전 **action token 들을 조건으로, 다음 action token을 예측**한다.
+
+이때, **training 시에는, 이전 token 들에, 모델의 예측값 대신 정답 action token 을 사용하며, 이를 teacher forcing** 이라고 한다.
+
+추가로, next-token prediction의 위치 정렬(shifted right)과, casual mask 를 적용하여, 자신보다 미래의 action token은 참조할 수 없도록 한다. 
+
+또한, **이전 token 으로 사용할 정답 token들이 모두 주어져 있기 때문에, 여러 위치에서의 next-token prediction을 한 번의 forward pass 에서 병렬로 계산**할 수 있다.
+
+###### 3.2.3 Cross-entropy loss
+
+LLM이 계산한 hidden vector는 LM head를 거쳐, vocabulary 전체에 대한 logit들로 변환된다. 이후에는 이 logit들로부터 **각 token ID의 예측 확률을 계산하고, 정답 token ID에 부여한 확률을 이용해, CE loss 를 계산**한다.
+
+시간 $t$ 의 $j$ 번째 정답 행동 토큰에 대한 loss는 다음과 같다.
+
+$$
+\mathcal{L}_{t,j} = -\log p_{\Theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
+$$
+
+정답 token에 부여한 확률이 높을수록 loss는 작아지고, 정답 token에 부여한 확률이 낮을수록 loss는 커진다. 
+
+따라서 **모델은 image, instruction, 그리고 이전의 정답 action token 들이 주어진 상태로, 바로 다음 action token으로 정답 action token 을 예측할 확률이 높아지도록 parameter $\Theta$ 를 학습**시킨다.
+
+실제 Code 상으로는, \<EOS> token까직 학습의 대상이며, EOS까지 포함하면, 
+
+$$
+y_{t,8} = \mathrm{<EOS>}, 
+\mathcal{L}_{t} = -\frac{1}{8}\sum_{j=1}^{8}\log p_{\Theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
+$$
+
+와 같이 Training objective function 을 작성할 수 있다.
 
 ##### 3.3 Training setup
 
