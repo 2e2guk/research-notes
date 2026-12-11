@@ -1,17 +1,7 @@
 ---
 title: OpenVLA
 slug: openvla-review
-description: |-
-  다음 항목들을 중점적으로 논문을 리뷰합니다.
-
-  #문제
-  1. 어떤 문제를 해결하는가? 
-  2. 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?
-
-  #해결
-  1. 어떻게 해결하는가?
-  2. 왜 그 방법을 설계하였는가? 다른 방법은 없으며, 논문에서 설계한 방식의 한계점은 어떻게 되는가?
-  3. 해결 방법의 근거(실험적, 이론적)는 어떻게 되는가?
+description: OpenVLA 는 Open-source VLM 기반, 970K real-world robot demonstration data인 Open-X embodiment로 학습된 generalist robot manipulation policy이며, 다양한 robot embodiment, task 에, Data, parameter-efficient 하게 Adapt 시킬 수 있으며, generalist manipulation 에서 기존 closed/open-source model과 비교해, 강력한 성능을 보여 준다.
 date: 2026-12-10
 tags:
   - vla
@@ -159,7 +149,7 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 ##### **1. Action tokenizer**
 
-**Normalized 7D robot action** $\rightarrow$  **Action token ID**
+**Normalized 7D robot action $\rightarrow$ Action token ID**
 
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
@@ -169,16 +159,54 @@ Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행�
 
 $\text{action token ID} = 32000-k, \qquad k\in\\{1,\ldots,256\\}$
 
+이렇게, action token에 별도의 token ID 를 부여하는 것이 아니라, Llama tokenizer vocabulary 의 마지막 256개 token 을 action token 으로 재사용하는 이유는 무엇인가? 
+
+$\rightarrow$ 첫째, 구현이 단순해지기 때문이다. 
+$\rightarrow$ 둘째, action token 을 위한 별도의 vocabulary 를 확장할 필요가 없어지고, 기존 LLM의 input embedding, LM head 를 활용하여, 로봇 행동을 next-token prediction 으로 학습할 수 있기 때문이다.
+
 ##### **2. Vision Encoder (DinoV2 + SigLIP)**
 
-**OpenVLA image input** $\rightarrow$ **image representation**
+**OpenVLA image input $\rightarrow$ image representation**
 
-OpenVLA는 현재 이미지를 입력으로 받는다. 이 이미지에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용한다. 
+OpenVLA는 현재 이미지를 입력으로 받는다. **input image 에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용**한다. 이는 OpenVLA의 VLM backbone 인 Prismatic VLM의 구조를 그대로 가져 온 것이다.
+
+input image는, DinoV2, SigLIP image encoder 를 각각 통과해, image representation 을 뽑고, channel-wise 하게 concat 한다. 그리고 MLP projector로, image representation 들을 LLM embedding space 에 mapping 해 준다.
+
+왜 dual image encoder 구조를 채택하는가? 
+
+$\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. DinoV2는 image 자체를 이용하는 Self-supervised 방법으로 학습해, text label 없이도 image의 구조와 patch-level 시각 정보를 표현하도록 학습하며,
+ SigLIP은 image, text pair를 이용해 Contrastive learning 방법으로 학습해, language representation 과 연결되는 image representation 및 그 representation 을 추출하는 방법을 학습한다.
+
+**OpenVLA의 dual encoder 구조는, 이렇게 서로 다른 학습 방식으로 얻은 image representation 을 결합해, image 이해 능력을 보완하려는 설계**이다.
 
 ##### **3. MLP projector**
 
+**Concatenated image representation $\rightarrow$ LLM input image embedding**
+
+Dual vision encoder에서 추출한 **image representation을, LLM의 feature space 로 mapping** 해 준다. 
+
+왜 MLP projector 를 설계하였는가?
+
+$\rightarrow$ image representation 을, LLM input embedding 으로 만들어, LLM이 image representation 도 활용할 수 있도록 하기 위해서이다.
+
 ##### **4. Llama tokenizer**
+
+i**nput 자연어 instruction $\rightarrow$ token ID**
+
+OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. backbone VLM의 LLM 인 Llama의 tokenizer는, **OpenVLA input 자연어 instruction을 Llama tokenizer 의 vocabulary 를 참조해, token ID로 변환**한다.
 
 ##### **5. backbone LLM (Llama 2 7B)**
 
-##### **Action De-tokenizer**
+**image emebdding, text embedding $\rightarrow$ Next token ID**
+
+**backbone LLM**인 Llama 2 7B은, dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embeddig과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding 을 입력으로 받아,** LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, Softmax 를 취해 Token별 확률분포로 변환한 후, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
+
+**로봇의 다음 행동을 한 번 예측할 때, 생성되는 action token의 개수는 7이다**.(code level 에서 생성 token 최대 수를 7로 제한)
+
+action token의 각 성분은, 7D robot action의 각 성분과 일대일 대응된다.
+
+##### **6. Action De-tokenizer**
+
+**7D action token ID $\rightarrow$ 7D robot action vector (하나의 행동 예측 시)**
+
+**Action De-tokenizer 는, LLM이 출력한 action token 을 입력으로 받아서, 실제 7D robot action을 반환**한다.
