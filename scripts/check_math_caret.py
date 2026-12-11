@@ -125,15 +125,21 @@ def main():
             dialog = page.locator('dialog[open]').filter(has=page.locator('.cms-math-block-field'))
             field = dialog.locator('.cms-math-input')
             field.fill('cancelled_value')
+            cancelled_field = field.element_handle()
             dialog.get_by_role('button', name='Cancel', exact=True).click()
             expect(dialog).to_be_hidden()
+            # Native close removes `open` before its exit transition unmounts
+            # the field. Reopen a completed session, not that closing control.
+            page.wait_for_function('(input) => !input.isConnected', arg=cancelled_field)
             equation.click()
             expect(field).to_have_value('x_{old}=1')
             field.fill('x_{new}=2')
+            updated_field = field.element_handle()
             dialog.get_by_role('button', name='Update', exact=True).click()
             expect(dialog).to_be_hidden()
             expect(editor).to_be_focused()
             # Restoring the caret must not add document mutations or break undo.
+            page.wait_for_function('(input) => !input.isConnected', arg=updated_field)
             page.keyboard.press('Meta+z')
             equation.click()
             expect(field).to_have_value('x_{old}=1')
