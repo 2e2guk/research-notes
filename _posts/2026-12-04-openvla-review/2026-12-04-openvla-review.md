@@ -290,12 +290,6 @@ $$
 y_{t,<j} = \left(y_{t,1}, y_{t,2}, \ldots, y_{t,j-1}\right)
 $$
 
-그리고, OpenVLA가 다음 action token에 부여하는 확률 $p_{\Theta}$은 다음과 같이 표현할 수 있다.
-
-$$
-p_{\theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
-$$
-
 이때, **training 시에는, 이전 token 들에, 모델의 예측값 대신 정답 action token 을 사용하며, 이를 teacher forcing** 이라고 한다.
 
 추가로, next-token prediction의 위치 정렬(shifted right)과, casual mask 를 적용하여, 자신보다 미래의 action token은 참조할 수 없도록 한다. 
@@ -313,6 +307,12 @@ $$
 $$
 
 정답 token에 부여한 확률이 높을수록 loss는 작아지고, 정답 token에 부여한 확률이 낮을수록 loss는 커진다. 
+
+이때, $p_{\Theta}$는 **OpenVLA가 다음 action token에 부여하는 확률**이다.
+
+$$
+p_{\theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
+$$
 
 따라서 **모델은 image, instruction, 그리고 이전의 정답 action token 들이 주어진 상태로, 바로 다음 action token으로 정답 action token 을 예측할 확률이 높아지도록 parameter** $\Theta$ **를 학습**시킨다.
 
@@ -333,7 +333,7 @@ y_{t,8} = \mathrm{<EOS>},
 \mathcal{L}_{t} = -\frac{1}{8}\sum_{j=1}^{8}\log p_{\Theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
 $$
 
-와 같이 Training objective function 을 작성할 수 있다.
+와 같이 한 sample에 대한 Training objective function 을 작성할 수 있다.
 
 ##### 3.3 Training setup
 
@@ -346,3 +346,5 @@ $$
 ### 7. Questions
 
 ##### 7.1 꼭 Next-token generation 을 사용해야 하는가?
+
+OpenVLA 는 standard Next-token prediction objective 로 학습되며, Autoregressive 하게, 그리고 teacher forcing을 적용해 next token prediction 을 진행한다.
