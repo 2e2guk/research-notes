@@ -23,11 +23,13 @@ CoRL 2024 poster session
 
 ***
 
-### **1. Problem #1**
+### **1. Problem setup**
+
+#### 1.1 Problem #1
 
 이 논문이 발표될 당시, 기존 주요 VLA 모델들은 대부분 비공개이거나 접근성이 제한되어 있었다. 따라서 외부 연구자가 모델 가중치를 확보하거나, 모델 아키텍처·학습 절차·데이터 구성의 세부 사항을 확인하고 활용하기 어려웠다.
 
-##### **1.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
+##### **1.1.1 주장하는 문제점이 실제 문제점이 되는가? 그 문제를 왜 해결해야 하는가?**
 
 모델과 학습 구현에 대한 접근성이 제한되면, 연구자는 기존 연구의 결과를 재현하거나 같은 모델을 출발점으로 새로운 방법을 비교·검증하기 어렵다. 구체적으로 다음과 같은 제약이 발생한다.
 
@@ -36,7 +38,7 @@ CoRL 2024 poster session
 
 따라서 모델 가중치와 학습 절차를 공개하는 것은 다른 연구자가 기존 결과를 재현하고, 비교하고, 확장할 수 있는 기반을 제공한다는 점에서 중요하다.
 
-##### **1.2 어떻게 해결하는가?**
+##### **1.1.2 어떻게 해결하는가?**
 
 OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문을 통해 아키텍처·학습 절차·데이터 구성 및 주요 설계 선택을 설명한다. 또한 미세조정과 배포를 위한 구현을 제공하여, 연구자가 공개된 모델을 출발점으로 자신의 환경에 맞게 활용할 수 있도록 한다.
 
@@ -89,7 +91,7 @@ OpenVLA에서, 가장 효율적인 FT 방법은, **LoRA(rank=32)** 이며, full-
 
 ***
 
-### **3. Architecture**
+### **2. Architecture**
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-04%2015.07.26.png" alt=""><figcaption>Fig.1 Overall procedure of OpenVLA</figcaption></figure>
 
@@ -119,9 +121,9 @@ $$
 
 즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
 
-##### **Action token**
+여기서는 OpenVLA의 architecture를 **여섯 구성 요소**로 나누어 설명한다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
 
-이 글에서는 OpenVLA의 처리 과정을 여섯 구성 요소로 나누어 설명한다. 각각을 살펴보기 전에, 로봇의 행동을 표현하는 action token이 무엇인지 먼저 알아본다.
+##### **Action token**
 
 **LLM에서 token은 텍스트를 표현하고 처리하는 데 사용하는 단위**이다. 
 
@@ -149,7 +151,7 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 ##### **1. Action tokenizer**
 
-**Normalized 7D robot action $\rightarrow$ Action token ID**
+**Normalized 7D robot action** $\rightarrow$ **Action token ID**
 
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
@@ -166,7 +168,7 @@ $\rightarrow$ 둘째, action token 을 위한 별도의 vocabulary 를 확장할
 
 ##### **2. Vision Encoder (DinoV2 + SigLIP)**
 
-**OpenVLA image input $\rightarrow$ image representation**
+**OpenVLA image input** $\rightarrow$ **image representation**
 
 OpenVLA는 현재 이미지를 입력으로 받는다. **input image 에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용**한다. 이는 OpenVLA의 VLM backbone 인 Prismatic VLM의 구조를 그대로 가져 온 것이다.
 
@@ -181,7 +183,7 @@ $\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. Dino
 
 ##### **3. MLP projector**
 
-**Concatenated image representation $\rightarrow$ LLM input image embedding**
+**Concatenated image representation** $\rightarrow$ **LLM input image embedding**
 
 Dual vision encoder에서 추출한 **image representation을, LLM의 feature space 로 mapping** 해 준다. 
 
@@ -191,13 +193,13 @@ $\rightarrow$ image representation 을, LLM input embedding 으로 만들어, LL
 
 ##### **4. Llama tokenizer**
 
-i**nput 자연어 instruction $\rightarrow$ token ID**
+i**nput 자연어 instruction** $\rightarrow$ **token ID**
 
 OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. backbone VLM의 LLM 인 Llama의 tokenizer는, **OpenVLA input 자연어 instruction을 Llama tokenizer 의 vocabulary 를 참조해, token ID로 변환**한다.
 
 ##### **5. backbone LLM (Llama 2 7B)**
 
-**image emebdding, text embedding $\rightarrow$ Next token ID**
+**image emebdding, text embedding** $\rightarrow$ **Next token ID**
 
 **backbone LLM**인 Llama 2 7B은, dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embeddig과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding 을 입력으로 받아,** LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, Softmax 를 취해 Token별 확률분포로 변환한 후, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
 
@@ -207,6 +209,26 @@ action token의 각 성분은, 7D robot action의 각 성분과 일대일 대응
 
 ##### **6. Action De-tokenizer**
 
-**7D action token ID $\rightarrow$ 7D robot action vector (하나의 행동 예측 시)**
+**7D action token ID** $\rightarrow$ **7D robot action vector (하나의 행동 예측 시)**
 
 **Action De-tokenizer 는, LLM이 출력한 action token 을 입력으로 받아서, 실제 7D robot action을 반환**한다.
+
+생성된 action token은, 특정 구간을 나타낸다. action de-tokenizer 는 7D action token ID 를 받아서, 각 **action token ID에 해당하는 구간을 찾고, 각 구간의 중앙값으로 변환**한다. 
+
+**이후 역정규화 단계에서, 데이터셋별, 성분별 통계를 이용해, 각 성분에 맞는 원래 행동 scale 로 복원**한다. 마찬가지로 그리퍼 제어 성분은 제외이다.
+
+그러면, 한 번의 7D Robot action vector가 출력으로 나오게 된다.
+
+### 3. Training setup
+
+##### 3.1 Training Data
+
+##### 3.2 Training objective
+
+##### 3.3 Training setup
+
+### 4. Experiments
+
+### 5. Limitations
+
+### 6. Unsolved questions
