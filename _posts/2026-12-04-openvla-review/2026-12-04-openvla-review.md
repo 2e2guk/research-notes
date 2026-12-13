@@ -345,6 +345,8 @@ $$
 
 ### 7. Questions
 
-##### 7.1 꼭 Next-token generation 을 사용해야 하는가?
+##### 7.1 꼭 Autoregressive next-token generation 을 사용해야 하는가?
 
-OpenVLA 는 standard Next-token prediction objective 로 학습되며, Autoregressive 하게, 그리고 teacher forcing을 적용해 next token prediction 을 진행한다.
+OpenVLA 는 standard Next-token prediction objective 로 학습되며, Autoregressive 하게, 그리고 teacher forcing을 적용해 next token prediction 을 진행한다. 그런데, 7개 action token 들 간에는 어떠한 시간적 상관관계도 없으며, 그렇다고 상관관계가 아예 없는 것도 아니다. 
+
+그러면, 꼭 autoregressive manner 로 7개 action token 들을 예측하지 않아도 되지 않나? 적어도 $\Delta X$ 안의 x, y, z 이동값들은 서로 따로 병렬화해서 한번에 동시에 생성하거나, robot action 을 예측하는 시점을 묶어서 처리하는 편이 더 좋지 않을까?
