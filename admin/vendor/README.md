@@ -38,3 +38,7 @@ The image factory `q5e` also passes each built-in definition from `uD` through
 `globalThis.extendNotesImage` (identity fallback). The extension in
 `../image-layout.js` keeps the built-in image ID and asset field. It stores
 custom layout on the figure, leaving the asset URL and text fields unchanged.
+In the rich-text component field loop (`clt`), the lazy field wrapper `i9`
+mounts the `notesLayout` field eagerly. This lets the first image's side-by-side
+controls update the next image through its native input even below the viewport.
+Other fields still mount lazily. Run `scripts/check_image_editor.py` on upgrades.

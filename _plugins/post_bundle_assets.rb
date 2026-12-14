@@ -119,6 +119,33 @@ module ResearchNotes
       text.replace(caption)
     end
 
+    # Two adjacent, complementary CMS layouts are a row. Empty paragraphs
+    # can be left by the Markdown parser when a figure follows prose.
+    def self.pair_figures(tree)
+      changed = false
+      tree.css("figure.notes-figure-left").each do |left|
+        next if left.ancestors.any? { |a| %w[pre code].include?(a.name) || a["class"] == "notes-figure-row" }
+
+        right = left.next_sibling
+        while right && (right.comment? || (right.text? && right.text.strip.empty?) ||
+                        (right.name == "p" && right.children.empty? && right.attributes.empty?))
+          right = right.next_sibling
+        end
+        next unless right&.name == "figure" && right.classes.include?("notes-figure-right")
+
+        widths = [left, right].map { |fig| fig["style"].to_s[/\Awidth:\s*([1-9]\d?)%;?\z/, 1].to_i }
+        next unless widths.sum == 100
+
+        row = Nokogiri::XML::Node.new("div", tree.document)
+        row["class"] = "notes-figure-row"
+        left.add_previous_sibling(row)
+        row.add_child(left)
+        row.add_child(right)
+        changed = true
+      end
+      changed
+    end
+
     def self.rewrite(html, prefix)
       return html unless html.is_a?(String)
 
@@ -156,6 +183,7 @@ module ResearchNotes
         end
         changed = true
       end
+      changed = true if pair_figures(tree)
       changed ? tree.to_html : html
     end
 

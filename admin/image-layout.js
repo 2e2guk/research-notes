@@ -54,9 +54,102 @@
     };
   };
 
-  const selector = '[data-component-name="linked-image"] [data-key-path$=":notesLayout"]';
+  const cardSelector = '[data-component-name="linked-image"]';
+  const fieldSelector = '[data-key-path$=":notesLayout"]';
+  const selector = cardSelector + " " + fieldSelector;
   const controls = new WeakMap();
+  const layoutInput = card => card?.querySelector(fieldSelector + ' input[type="text"]');
+
+  // Sveltia owns each preview block (including invisible comment anchors).
+  // Mark the columns without moving the nodes or touching the editable text.
+  function previewRows(preview) {
+    const columns = new Map();
+    const spacers = new Set();
+    for (const left of preview.querySelectorAll(":scope > figure.notes-figure-left")) {
+      let right = left.nextSibling;
+      const empty = [];
+      while (right && (right.nodeType === Node.COMMENT_NODE ||
+        (right.nodeType === Node.TEXT_NODE && !right.textContent.trim()) ||
+        right.matches?.("p:empty"))) {
+        if (right.nodeType === Node.ELEMENT_NODE) empty.push(right);
+        right = right.nextSibling;
+      }
+      if (!right?.matches?.("figure.notes-figure-right")) continue;
+      const widths = [left, right].map(f => Number(/^([1-9]\d?)%$/.exec(f.style.width)?.[1]));
+      if (widths[0] + widths[1] !== 100) continue;
+      columns.set(left, widths[0]);
+      columns.set(right, widths[1]);
+      empty.forEach(p => spacers.add(p));
+    }
+    for (const p of preview.querySelectorAll(":scope > p[data-notes-spacer]")) {
+      if (!spacers.has(p)) delete p.dataset.notesSpacer;
+    }
+    for (const p of spacers) p.dataset.notesSpacer = "";
+    for (const fig of preview.querySelectorAll(":scope > figure[data-notes-column]")) {
+      if (!columns.has(fig)) {
+        delete fig.dataset.notesColumn;
+        fig.style.removeProperty("--notes-share");
+      }
+    }
+    for (const [fig, width] of columns) {
+      if (fig.dataset.notesColumn === String(width)) continue;
+      fig.dataset.notesColumn = width;
+      fig.style.setProperty("--notes-share", width / 100);
+    }
+  }
+
+  // An image may be the last child of a text paragraph. Only cross an
+  // empty boundary to the next card, never intervening text or a component.
+  function adjacentImage(card, previous = false) {
+    const direction = previous ? "previousSibling" : "nextSibling";
+    const sibling = (node) => {
+      let next = node[direction];
+      while (next && (next.nodeType === Node.COMMENT_NODE ||
+        (next.nodeType === Node.TEXT_NODE && !next.textContent.trim()) ||
+        next.matches?.("br, span[data-lexical-text]:empty, p:empty, p:has(> br:only-child)"))) {
+        next = next[direction];
+      }
+      return next;
+    };
+    let next = sibling(card);
+    if (!next && card.parentElement?.matches("p")) next = sibling(card.parentElement);
+    if (next?.matches?.("p")) next = previous ? next.lastElementChild : next.firstElementChild;
+    return next?.matches?.(cardSelector) ? next : null;
+  }
+
+  function partner(card, input) {
+    const { width, align } = layout(input.value);
+    if (align === "center") return null;
+    const other = layoutInput(adjacentImage(card, align === "right"));
+    const opposite = align === "left" ? "right" : "left";
+    return other?.value === (100 - width) + "-" + opposite ? other : null;
+  }
+
+  function matchedWidth(card, next) {
+    // A collapsed or offscreen card may have no thumbnail yet. Use the
+    // original preview images when they map one-to-one to the image cards.
+    const cards = [...card.closest("[data-lexical-editor]").querySelectorAll(cardSelector)];
+    const photos = document.querySelectorAll("[data-rich-text-preview] img");
+    const ratios = [card, next].map(c => {
+      const photo = photos.length === cards.length && photos[cards.indexOf(c)];
+      const img = photo?.naturalWidth ? photo : c.querySelector("img");
+      return img?.naturalWidth / img?.naturalHeight;
+    });
+    const [a, b] = ratios;
+    if (!a || !b) return null;
+    return Math.min(99, Math.max(1, Math.round(100 * a / (a + b))));
+  }
+
+  function writeLayout(input, width, align) {
+    const value = width + "-" + align;
+    if (input.disabled || input.readOnly || !layoutPattern.test(value)) return;
+    input.value = value === DEFAULT ? "" : value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    controls.get(input)?.();
+  }
+
   function attach(field, input) {
+    const card = field.closest(cardSelector);
     const panel = document.createElement("div");
     panel.className = "notes-layout";
     panel.contentEditable = "false";
@@ -70,11 +163,20 @@
         <button type="button" data-align="center">가운데</button>
         <button type="button" data-align="right">오른쪽</button>
       </div>
-      <button class="notes-reset" type="button" title="본문 너비 100%, 가운데 정렬">초기화</button>`;
+      <button class="notes-reset" type="button" title="본문 너비 100%, 가운데 정렬">초기화</button>
+      <div class="notes-pair" hidden>
+        <span>다음 그림과 나란히</span>
+        <button type="button" data-pair="equal">반반</button>
+        <button type="button" data-pair="height" title="원본 비율에 맞춰 두 그림의 높이를 비슷하게 맞춥니다">높이 맞춤</button>
+        <button type="button" data-pair="split" title="두 그림의 너비를 유지하고 한 장씩 가운데 정렬합니다">분리</button>
+        <span role="status"></span>
+      </div>`;
     const slider = panel.querySelector('[type="range"]');
     const number = panel.querySelector('[type="number"]');
     const buttons = panel.querySelectorAll("[data-align]");
     const reset = panel.querySelector(".notes-reset");
+    const pair = panel.querySelector(".notes-pair");
+    const status = pair.querySelector('[role="status"]');
     const sync = () => {
       const { width, align } = layout(input.value);
       if (slider.value !== width) slider.value = width;
@@ -83,19 +185,59 @@
         const active = String(button.dataset.align === align);
         if (button.getAttribute("aria-pressed") !== active) button.setAttribute("aria-pressed", active);
       }
+      const joined = !!partner(card, input);
+      pair.hidden = !adjacentImage(card) || (joined && align === "right");
+      pair.querySelector('[data-pair="split"]').hidden = !joined;
+      pair.querySelector('[data-pair="equal"]').setAttribute("aria-pressed", joined && width === "50");
+      pair.querySelector('[data-pair="height"]').setAttribute("aria-pressed",
+        joined && align === "left" && width !== "50" && matchedWidth(card, adjacentImage(card)) === Number(width));
       for (const el of panel.querySelectorAll("button,input")) el.disabled = input.disabled || input.readOnly;
     };
     function set(width, align) {
-      const value = width + "-" + align;
-      if (input.disabled || input.readOnly || !layoutPattern.test(value)) return;
       // Update the native Sveltia field, never the Lexical contenteditable.
-      input.value = value === DEFAULT ? "" : value;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      sync();
+      writeLayout(input, width, align);
     }
-    slider.oninput = () => set(slider.value, layout(input.value).align);
+    pair.onclick = async (event) => {
+      const mode = event.target.dataset.pair;
+      const next = adjacentImage(card);
+      if (!mode || !next) return;
+      status.textContent = "";
+      // A collapsed card has no mounted fields. Open it through its own control.
+      if (!next.querySelector(fieldSelector)) {
+        next.querySelector('button[aria-expanded="false"]')?.click();
+        await new Promise(requestAnimationFrame);
+      }
+      if (!input.isConnected || adjacentImage(card) !== next) return;
+      const other = layoutInput(next);
+      if (!other || other.disabled || other.readOnly) {
+        status.textContent = "다음 이미지 카드를 펼쳐 주세요.";
+        return;
+      }
+      let width = 50;
+      if (mode === "height") {
+        width = matchedWidth(card, next);
+        if (!width) {
+          status.textContent = "두 그림을 불러온 뒤 다시 눌러 주세요.";
+          return;
+        }
+      }
+      if (mode === "split") {
+        set(layout(input.value).width, "center");
+        writeLayout(other, layout(other.value).width, "center");
+      } else {
+        set(width, "left");
+        writeLayout(other, 100 - width, "right");
+      }
+    };
+    function resize(width) {
+      const other = partner(card, input);
+      const { align } = layout(input.value);
+      set(width, align);
+      if (other && width < 100) writeLayout(other, 100 - width, layout(other.value).align);
+    }
+    slider.oninput = () => resize(slider.valueAsNumber);
     number.oninput = () => {
-      if (number.value && number.validity.valid) set(number.valueAsNumber, layout(input.value).align);
+      if (number.value && number.validity.valid) resize(number.valueAsNumber);
     };
     number.onblur = () => { number.value = layout(input.value).width; };
     for (const button of buttons) button.onclick = () => set(slider.value, button.dataset.align);
@@ -118,6 +260,7 @@
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
+      document.querySelectorAll("[data-rich-text-preview]").forEach(previewRows);
       for (const field of document.querySelectorAll(selector)) {
         const input = field.querySelector('input[type="text"]');
         if (!input) continue;
@@ -126,7 +269,7 @@
       }
     });
   }
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(schedule).observe(document.body, { childList: true, characterData: true, subtree: true });
   document.addEventListener("keyup", schedule);
   schedule();
 })();

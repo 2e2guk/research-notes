@@ -43,7 +43,8 @@ def verify(source: Path, built: Path) -> None:
         if not (built / "admin" / name).is_file():
             raise ValueError(f"Missing image or storage asset: {name}")
     runtime = (output_vendor / "sveltia-cms.js").read_text()
-    if not all(hook in runtime for hook in ("globalThis.extendNotesImage", "globalThis.optimizeNotesImage")):
+    if not all(hook in runtime for hook in ("globalThis.extendNotesImage", "globalThis.optimizeNotesImage",
+                                            "eager:R(n).name===`notesLayout`")):
         raise ValueError("Reapply the Sveltia image hooks when upgrading the vendor bundle")
     report = json.loads((built / "admin/storage.json").read_text())
     pages_bytes = sum(path.stat().st_size for path in built.rglob("*")

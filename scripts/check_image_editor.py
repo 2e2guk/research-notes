@@ -47,13 +47,39 @@ def exercise(page, base):
     cards = page.locator(CARD)
     expect(cards).to_have_count(2)
     first = cards.first.locator(".notes-layout")
+    last = cards.last.locator(".notes-layout")
+    preview = page.locator("[data-rich-text-preview]").last
+    columns = preview.locator("figure[data-notes-column]")
+    first.locator("[data-pair=equal]").click()
+    expect(columns).to_have_count(2)
+    first.locator("[type=range]").fill("60")
+    expect(last.locator("[type=number]")).to_have_value("40")
+    expect(columns.last).to_have_attribute("data-notes-column", "40")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.locator("[data-entry-draft-root]").wait_for(state="detached")
+    page.get_by_text("Math fixture", exact=True).click()
+    expect(columns.first).to_have_attribute("data-notes-column", "60")
+    expect(columns.last.locator("figcaption")).to_have_text("Fig. 3")
+    # The preview may still be opening after navigating back to the entry.
+    expect(columns.first).to_be_visible()
+    expect(columns.last).to_be_visible()
+    page.wait_for_function("""() => {
+      const figures = [...document.querySelectorAll('[data-rich-text-preview] figure[data-notes-column]')];
+      if (figures.length !== 2 || !figures.every(f => f.querySelector('img')?.naturalWidth)) return false;
+      const [l, r] = figures.map(f => f.getBoundingClientRect());
+      return Math.abs(l.top - r.top) < 1 && Math.abs(r.left - l.right - 12) < 1;
+    }""", timeout=5000)
+    left, right = columns.evaluate_all("ns => ns.map(n => n.getBoundingClientRect().toJSON())")
+    assert abs(left["top"] - right["top"]) < 1 and abs(right["left"] - left["right"] - 12) < 1
+    assert abs(left["width"] / right["width"] - 1.5) < 0.01
+    first.locator("[data-pair=split]").click()
+    expect(columns).to_have_count(0)
+    expect(preview.locator("figure.notes-figure-center")).to_have_count(2)
     first.locator("[type=number]").fill("63")
     first.locator("[data-align=right]").click()
     cards.last.evaluate("e => e.scrollIntoView({block:'end'})")
-    last = cards.last.locator(".notes-layout")
     last.locator("[type=range]").fill("41")
     last.locator("[data-align=left]").click()
-    preview = page.locator("[data-rich-text-preview]").last
     expect(preview.locator(".notes-figure-left figcaption")).to_have_text("Fig. 3")
     page.locator("[data-lexical-editor] > p").last.click()
     raw = fixture.source_mode(page).input_value()
@@ -84,7 +110,7 @@ def exercise(page, base):
     }""")
     expect(cards).to_have_count(3)
     assert page.evaluate("pngStats.after > 0 && pngStats.after < pngStats.before")
-    print("PASS: storage, separate image layouts, caption/link, Markdown, save/reopen, reset and PNG paste")
+    print("PASS: storage, paired and separate images, caption/link, Markdown, save/reopen, reset and PNG paste")
 
 
 if __name__ == "__main__":

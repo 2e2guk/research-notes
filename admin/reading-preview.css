@@ -95,3 +95,29 @@ html[data-theme] body [data-rich-text-preview] figure.notes-figure-left { margin
 html[data-theme] body [data-rich-text-preview] figure.notes-figure-right { margin-inline: auto 0; }
 html[data-theme] body [data-rich-text-preview] figure[class^="notes-figure-"] img { display: block; width: 100%; height: auto; }
 html[data-theme] body [data-rich-text-preview] figure figcaption:empty { display: none; }
+
+/* Keep Svelte's independent blocks in place. Both floats start at the
+   same height and reserve a 12px gutter, just like the published flex row. */
+html[data-theme] body [data-rich-text-preview]:has(> figure[data-notes-column]) {
+  display: flow-root;
+}
+html[data-theme] body [data-rich-text-preview] > figure[data-notes-column] {
+  /* Do not animate from the standalone width/margins during a card update. */
+  transition: none !important;
+  width: calc((100% - 12px) * var(--notes-share)) !important;
+  margin: 0 0 1.75em;
+  overflow-wrap: anywhere;
+}
+html[data-theme] body [data-rich-text-preview] > figure.notes-figure-left[data-notes-column] {
+  float: left;
+  clear: both;
+}
+html[data-theme] body [data-rich-text-preview] > figure.notes-figure-right[data-notes-column] {
+  float: right;
+}
+html[data-theme] body [data-rich-text-preview] > p[data-notes-spacer] {
+  display: none;
+}
+html[data-theme] body [data-rich-text-preview] > figure.notes-figure-right[data-notes-column] + * {
+  clear: both;
+}

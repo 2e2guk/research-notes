@@ -149,6 +149,17 @@ MARKDOWN
   end
 end
 
+left = '<figure class="notes-figure-left" style="width: 64%"><img src="images/left.png"><figcaption>Fig. 3</figcaption></figure>'
+right = '<figure class="notes-figure-right" style="width: 36%"><img src="images/right.png"><figcaption></figcaption></figure>'
+pair = ResearchNotes::PostBundleLinks.rewrite("#{left}<p></p>\n#{right}<p>After</p>", "/assets/posts/example")
+row = Nokogiri::HTML5.fragment(pair).at_css(".notes-figure-row")
+check(row && row.css("figure").length == 2 && row.text == "Fig. 3", "Adjacent images did not share a row")
+check(ResearchNotes::PostBundleLinks.rewrite(pair, "/assets/posts/example") == pair, "Row was nested on a second render")
+["#{left}<p>Between</p>#{right}", "#{left}Text#{right}", left + right.sub("36%", "50%"), "<pre>#{left}#{right}</pre>"].each do |separate|
+  rendered = ResearchNotes::PostBundleLinks.rewrite(separate, "/assets/posts/example")
+  check(!rendered.include?("notes-figure-row"), "Unrelated images were grouped")
+end
+
 linked_figure = '<figure><a href="/"><img src="images/diagram.svg"></a>&lt;figcaption&gt;&lt;em&gt;literal&lt;/em&gt;&lt;/figcaption&gt;</figure>'
 rendered = Nokogiri::HTML5.fragment(ResearchNotes::PostBundleLinks.rewrite(linked_figure, "/assets/posts/example"))
 check(rendered.at_css("figure > figcaption")&.text == "<em>literal</em>" && !rendered.at_css("em"), "Caption text became markup")
