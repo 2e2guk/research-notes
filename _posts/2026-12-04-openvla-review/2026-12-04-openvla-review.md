@@ -19,7 +19,7 @@ OpenVLA 공식 website: [https://openvla.github.io/](https://openvla.github.io/)
 
 CoRL 2024 poster session
 
-### **0. 요약**
+### **0. Takeaways**
 
 ***
 
@@ -353,7 +353,7 @@ OpenVLA는 **이미 image와 text를 함께 처리하도록 학습된 Prismatic-
 
 ###### 3.3.2 학습 대상 모듈
 
-OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT**한다. 이때 학습되는 모듈은 2절의 구성 요소 중 **② Vision encoder(Dinov2, SigLIP), ③ MLP projector, ⑤ Backbone LLM(Llama 2 7B)**이다.
+OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT**한다. 이때 학습되는 모듈은 2절의 구성 요소 중 \*\*② Vision encoder(Dinov2, SigLIP), ③ MLP projector, ⑤ Backbone LLM(Llama 2 7B)\*\*이다.
 
 여기서 한 가지 궁금한 점이 있다. 3.2.3절에서 image token에 해당하는 위치는 CE loss 계산에서 제외한다고 했다. 그런데 vision encoder는 어떻게 학습되는 것일까?
 
@@ -395,11 +395,126 @@ OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT
 
 이때 sample 하나는 3.2.1절에서 설명한 **demonstration의 한 시점에 해당하는 image observation, instruction, action의 묶음**이다. 따라서 각 sample에 7개의 action token과 EOS token 1개가 포함된다면, 한 번의 update에 총 **2,048 × 8 = 16,384개 위치**의 정답 token이 사용된다.
 
-저자들은 **training data에 대한 action token prediction accuracy가 95%를 넘어설 때까지** 실제 로봇의 task 수행 성능도 계속 향상되었다고 보고했다. 여기서 95%는 학습 중 정답 action token을 맞힌 비율을 의미한다.
+저자들은 **training data에 대한 action token prediction accuracy가 95%를 넘어설 때까지** 실제 로봇의 task 수행 성능도 계속 향상되었다고 보고했다. 여기서 95%는 학습 중 정답 action token을 맞힌 비율을 의미한다. 
 
 학습 시에는 앞선 정답 action token을 알고 있으므로 teacher forcing을 적용할 수 있었다. 그렇다면 **정답 action token이 주어지지 않는 inference 시에는 7개의 action token을 어떻게 생성하고, 이를 실제 로봇의 행동으로 변환할까?** 다음 절에서 알아본다.
 
+그러면 여기서 말하는 **action token prediction accuracy는 어떻게 측정할까?**
+
+3.2.3절에서는 각 위치에서 정답 token ID에 부여한 확률을 이용하여 CE loss를 계산하였다. 반면, accuracy를 측정할 때는 **vocabulary 전체에서 logit이 가장 큰 token ID가 정답 token ID와 일치하는지**를 확인한다.
+
+이때도 3.2.2절에서 설명한 teacher forcing이 적용된다. 예를 들어, 모델이 첫 번째 action token을 틀렸다고 하자. 이 경우에도 두 번째 action token을 예측할 때는 첫 번째 정답 action token이 주어진다. 따라서 두 번째 token은 맞힐 수 있다.
+
+각 sample이 7개의 action token으로 구성되어 있다고 하자. 이때 계산에 사용한 batch의 크기를 $B$라고 하면, action token prediction accuracy는 다음과 같이 나타낼 수 있다.
+
+$$
+\mathrm{Acc}_{\mathrm{action}} = \frac{1}{7B}\sum_{b=1}^{B}\sum_{j=1}^{7}\mathbf{1}\!\left[\hat{y}^{\mathrm{TF}}_{b,j}=y_{b,j}\right]
+$$
+
+여기서 $y_{b,j}$는 $b$번째 sample의 $j$번째 정답 action token ID이고, $\hat{y}^{\mathrm{TF}}_{b,j}$는 teacher forcing을 적용했을 때 해당 위치에서 모델이 가장 높은 logit을 부여한 token ID이다. 두 ID가 일치하면 1, 일치하지 않으면 0으로 계산한다.
+
+3.2.3절에서 CE loss를 계산할 때는 EOS token까지 포함하였다. 하지만 **action token prediction accuracy를 계산할 때는 EOS token을 제외하고 7개의 action token만을 대상으로 한다.**
+
+예를 들어, 20개의 sample에 포함된 140개의 action token 중 133개를 맞히면 accuracy는 95%이다. 만약 틀린 7개의 token이 서로 다른 7개의 sample에서 하나씩 나왔다면, 7개 성분을 모두 맞힌 sample은 20개 중 13개로 65%에 해당한다.
+
+즉, **어떤 단위로 정답을 세느냐에 따라 같은 예측 결과로도 정확도가 달라진다.** 실제 로봇이 ‘컵을 집어라’와 같은 instruction을 얼마나 잘 수행하는지는 로봇이 직접 task를 수행한 결과를 통해 별도로 평가한다.
+
 ### 4. Inference
+
+3.2절에서는 image observation $I_t$와 자연어 instruction $\ell$, 그리고 앞선 정답 action token들을 이용해 다음 action token을 예측하도록 OpenVLA를 학습하였다.
+
+이번에는 3.3.2절에서 예로 들었던 **‘컵을 집어라’라는 instruction이 주어졌을 때, OpenVLA가 어떤 과정을 거쳐 로봇의 행동을 결정하는지** 살펴보자.
+
+##### 4.1 Model input
+
+우선 카메라로 촬영한 현재 image와 ‘컵을 집어라’라는 instruction을 모델에 입력한다. 이때 공식 코드에서 사용하는 prompt 형식에 맞춰 instruction을 작성하면 다음과 같다.
+
+In: What action should the robot take to pick up the cup?  
+Out:
+
+2절에서 살펴본 것처럼, image는 vision encoder와 MLP projector를 거쳐 LLM의 입력으로 사용된다. 이때 prompt는 Out:에서 끝나고, 그 뒤를 채울 정답 action token은 주어지지 않는다.
+
+컵을 집기 위해서는 그리퍼를 컵 근처로 이동시키고, 컵을 잡은 뒤 들어 올려야 한다. 그렇다면 OpenVLA는 이 일련의 행동을 한 번에 예측할까?
+
+OpenVLA가 한 번의 inference를 통해 예측하는 것은 **현재 image에서 주어진 instruction을 수행하기 위해 로봇이 지금 취해야 할 하나의 action**이다. 이때 하나의 7D action을 표현하기 위해 7개의 action token을 생성한다.
+
+##### 4.2 Autoregressive action token generation
+
+3.2.2절에서 정답 action token의 sequence를 $\mathbf{y}_t$로 나타냈다. 이와 구분하기 위해 모델이 생성한 action token의 sequence를 다음과 같이 나타내자.
+
+$$
+\hat{\mathbf{y}}_t = \left(\hat{y}_{t,1},\hat{y}_{t,2},\ldots,\hat{y}_{t,7}\right)
+$$
+
+첫 번째 action token을 예측할 때는 앞서 생성한 action token이 없다. 우선 image와 prompt를 입력받은 LLM이 마지막 입력 위치에서 계산한 hidden vector를 LM head에 통과시켜 vocabulary 전체에 대한 logit을 얻는다. OpenVLA-7B의 공식 예제에서는 이 중 logit이 가장 큰 token ID를 선택하는 **greedy decoding**을 사용한다.
+
+그러면 두 번째 action token을 예측할 때는 어떨까?
+
+예를 들어, 첫 번째로 생성한 token ID가 31900이라고 하자. Training 시에는 첫 번째 **정답 action token**이 주어졌다. 반면, inference 시에는 **모델이 직접 생성한 31900을 입력 sequence에 추가하여 두 번째 action token을 예측**한다. 이어서 31872가 생성되었다면, 세 번째 action token을 예측할 때는 31900과 31872를 모두 참조할 수 있다.
+
+이처럼 앞서 생성한 token들을 조건으로 다음 token을 하나씩 생성하는 방식을 **autoregressive decoding**이라고 한다. 이때 greedy decoding으로 $j$번째 action token을 선택하는 과정을 수식으로 나타내면 다음과 같다.
+
+$$
+\hat{y}_{t,j} = \underset{v \in \mathcal{V}}{\operatorname{arg\,max}}\;p_{\Theta}\!\left(v \mid I_t,\ell,\hat{y}_{t,<j}\right)
+$$
+
+여기서 $\mathcal{V}$**는 vocabulary에 속한 token ID의 집합**이고, $\hat{y}_{t,\lt j}$는 같은 시점 $t$에서 $j$번째 위치보다 앞서 생성한 action token들의 sequence이다.
+
+앞서 3.2.2절에서 설명한 것처럼 training 시에는 정답 token들이 모두 주어져 있어 한 번의 forward pass로 여러 위치의 예측을 병렬로 계산할 수 있었다. 반면, **inference 시에는 첫 번째 token을 생성해야 두 번째 token을 예측할 때 사용할 입력이 결정된다.**
+
+그런데 3.2.3절에서는 EOS token까지 포함하여 총 8개 위치에 대해 CE loss를 계산하였다. 그렇다면 inference 시에도 EOS token이 생성될 때까지 기다려야 할까?
+
+공식 코드의 predict_action()에서는 max_new_tokens를 action의 차원 수로 설정한다. 따라서 7D action의 경우 **최대 7개의 token을 생성하며, 7개를 모두 생성하면 EOS token을 추가로 예측하지 않고 생성을 마친다.**
+
+##### 4.3 Action de-tokenization 및 역정규화
+
+앞선 예시에서 다음과 같이 7개의 action token이 생성되었다고 가정하자.
+
+$$
+\hat{\mathbf{y}}_t = (31900,31872,31950,31820,31860,31920,31744)
+$$
+
+이때 31900이라는 숫자만 보고 로봇의 end-effector를 x축 방향으로 얼마나 이동시켜야 하는지 알 수 있을까?
+
+2절에서 설명했듯이, 첫 번째 token ID는 x축 방향 이동량을 정규화한 값이 **어느 구간에 속하는지**를 나타낸다. 따라서 먼저 **action de-tokenizer를 통해 해당 구간의 중앙값**을 구한다.
+
+예를 들어, 첫 번째 token ID인 31900을 32000에서 빼면 100이다. 이를 0부터 시작하는 index로 바꾸면 99이다. 해당 구간의 양 끝값은 약 $-0.223529$와 $-0.215686$이므로, 중앙값은 약 $-0.219608$이다.
+
+그런데 이 값은 아직 정규화된 값이다. 이를 원래 action의 scale로 변환하기 위해 **학습 시 정규화에 사용했던 데이터셋별, 성분별 통계값을 이용하여 역정규화**한다.
+
+$$
+\hat{a}_{t,j}=q_{01,j}+\frac{z_{t,j}+1}{2}\left(q_{99,j}-q_{01,j}\right)
+$$
+
+여기서 $z_{t,j}$는 해당 구간의 중앙값이고, $q_{01,j}$와 $q_{99,j}$는 각각 해당 데이터셋에서 $j$번째 action 성분의 1백분위수와 99백분위수이다.
+
+예를 들어, BridgeData V2에서 x축 방향 이동량의 두 통계값은 각각 약 $-0.028727$과 $0.028310$이다. 따라서 앞서 구한 $-0.219608$을 역정규화하면 약 $-0.006472$가 된다.
+
+7개 성분에 대해 predict_action()이 반환하는 값을 정리하면 다음과 같다. 이때 token ID는 설명을 위해 가정한 값이며, 역정규화에는 OpenVLA-7B에 저장된 BridgeData V2의 실제 통계값을 사용하였다.
+
+| Action 성분 | Token ID | 구간의 중앙값 | 반환값 |
+| --- | --- | --- | --- |
+| Δx | 31900 | −0.219608 | −0.006472 |
+| Δy | 31872 | 0.000000 | −0.000424 |
+| Δz | 31950 | −0.611765 | −0.013233 |
+| Δroll | 31820 | 0.407843 | 0.033707 |
+| Δpitch | 31860 | 0.094118 | 0.000559 |
+| Δyaw | 31920 | −0.376471 | −0.079045 |
+| Gripper | 31744 | 0.996078 | 0.996078 |
+
+여기서 두 번째 성분을 보면 구간의 중앙값은 0인데, 역정규화한 값은 0이 아니다. 왜 그럴까? 정규화된 값이 0이면 역정규화한 값은 두 통계값의 중점이 된다. 즉, **각 성분의 두 통계값이 0을 기준으로 대칭일 때에만 이 중점도 0이 된다.**
+
+한편, BridgeData V2의 gripper 성분은 정규화 대상에서 제외되었으므로, 역정규화를 거치지 않고 구간의 중앙값을 그대로 반환한다.
+
+##### 4.4 Closed-loop robot control
+
+다시 컵을 집는 예시로 돌아가 보자. 시간 $t$에 예측한 action을 수행하여 그리퍼가 컵에 조금 더 가까워졌다고 하자. 그렇다면 그다음에는 어떤 action을 수행해야 할까?
+
+가령 그리퍼가 예상보다 조금 덜 움직였다면, 컵을 잡기 위해서는 그리퍼를 좀 더 이동시켜야 할 것이다. 이때 그리퍼와 컵의 달라진 위치 관계는 **action을 수행한 뒤 새로 촬영한 image**에 담긴다. OpenVLA는 이때의 image observation $I_{t+1}$과 동일한 instruction $\ell$을 입력으로 받아, 다음 action $\hat{\mathbf{a}}_{t+1}$을 예측한다.
+
+여기서 4.2절의 순서와 지금 이야기하는 시간 순서를 구분할 필요가 있다. **7개의 action token은 같은 시점의 하나의 action을 구성한다.** 이들을 생성하는 동안에는 성분의 index $j$가 1부터 7까지 바뀐다. 이후 action을 수행하고 새로운 image를 입력할 때 시간 index가 $t$에서 $t+1$로 바뀐다.
+
+이처럼 매번 로봇이 행동한 결과를 다시 관찰하고, 이를 바탕으로 다음 행동을 결정하는 방식을 **closed-loop control**이라고 한다.
 
 ### 5. Experiments
 
