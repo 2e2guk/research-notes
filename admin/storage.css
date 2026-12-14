@@ -1,0 +1,67 @@
+.notes-storage-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2rem;
+  padding: 0 .6rem;
+  border: 1px solid #8693a456;
+  border-radius: .45rem;
+  background: transparent;
+  color: inherit;
+  font: 500 .8rem/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.notes-storage-button b { color: var(--cms-reading-emphasis); font-variant-numeric: tabular-nums; }
+.notes-storage-button:hover { background: #8596aa1a; }
+.notes-storage-button:focus-visible { outline: 2px solid #438fdf; outline-offset: 1px; }
+@media (max-width: 760px) {
+  .notes-storage-button span { display: none; }
+  .notes-storage-button { padding-inline: .35rem; }
+}
+#notes-storage {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(21rem, calc(100vw - 20px));
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 1.15rem;
+  border: 1px solid light-dark(#c9ced8, #47505a);
+  border-radius: .85rem;
+  box-shadow: 0 10px 36px #0003;
+  color-scheme: light dark;
+  color: light-dark(#222733, #e6eaf1);
+  background: light-dark(#fff, #20252b);
+  font: 400 .875rem/1.5 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  word-break: keep-all;
+}
+:root[data-theme="light"] #notes-storage { color-scheme: light; }
+:root[data-theme="dark"] #notes-storage { color-scheme: dark; }
+#notes-storage [hidden] { display: none; }
+#notes-storage h3 { font: 700 1rem/1.4 system-ui, sans-serif; margin: 0 0 .7rem; }
+#notes-storage strong { font-size: 1.25rem; font-weight: 650; }
+#notes-storage progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: .55rem;
+  margin: .4rem 0 1rem;
+  accent-color: var(--cms-reading-emphasis);
+}
+#notes-storage dl { padding-bottom: .75rem; margin: 0 0 .8rem; border-bottom: 1px solid #8693a456; }
+#notes-storage dl div { display: flex; justify-content: space-between; gap: .5rem; margin: .35rem 0; }
+#notes-storage dt { opacity: .82; }
+#notes-storage dd { margin: 0; text-align: right; font-weight: 600; }
+#notes-storage p { margin: .25rem 0 0; font-size: .78rem; opacity: .8; }
+#notes-storage [data-png] { margin-top: .6rem; color: var(--cms-reading-emphasis); font-weight: 600; opacity: 1; }
+#notes-storage progress::-webkit-progress-bar {
+  background: #8693a440;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#notes-storage progress::-webkit-progress-value { background: var(--cms-reading-emphasis); }

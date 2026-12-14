@@ -101,7 +101,14 @@ html[data-theme="dark"] .post {
 }
 
 .post #markdown-content figure {
-  margin-block: 1.75em;
+  /* Use the same available width as an uncaptioned image paragraph. */
+  margin: 1.75em 0;
+}
+
+.post #markdown-content img.post-figure-image {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .post #markdown-content figcaption {
@@ -126,3 +133,10 @@ html[data-theme="dark"] .post {
   .post #markdown-content h4 { font-size: 1.3125rem; }
   .post #markdown-content h5 { font-size: 1.1875rem; }
 }
+
+/* Width belongs to the whole figure so the caption stays with the chart. */
+.post #markdown-content figure.notes-figure-center { margin-inline: auto; }
+.post #markdown-content figure.notes-figure-left { margin-inline: 0 auto; }
+.post #markdown-content figure.notes-figure-right { margin-inline: auto 0; }
+.post #markdown-content figure[class^="notes-figure-"] img { display: block; width: 100%; height: auto; }
+.post #markdown-content figure figcaption:empty { display: none; }

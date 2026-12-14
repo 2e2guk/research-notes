@@ -98,6 +98,27 @@ module ResearchNotes
   # Markdown editors can keep portable links such as images/diagram.png in source.
   # Only rendered HTML gets the public asset prefix; existing Liquid helpers still work.
   module PostBundleLinks
+    # CSS :only-child also matches an inline icon surrounded by plain text.
+    # Only widen standalone CMS images that have no custom sizing or class.
+    def self.standalone?(node)
+      node.parent.children.all? { |sibling| sibling == node || (sibling.text? && sibling.text.strip.empty?) }
+    end
+
+    # Sveltia can place a figure directly after paragraph text. In that
+    # position Kramdown escapes the caption tags as text. Restore just the
+    # wrapper for a post image, keeping the caption itself plain text.
+    def self.restore_caption(media)
+      text = media.next_sibling
+      return unless text&.text? && text == media.parent.children.last
+
+      match = text.content.match(%r{\A\s*<figcaption>(.*?)</figcaption>\s*\z}m)
+      return unless match
+
+      caption = Nokogiri::XML::Node.new("figcaption", media.document)
+      caption.content = match[1]
+      text.replace(caption)
+    end
+
     def self.rewrite(html, prefix)
       return html unless html.is_a?(String)
 
@@ -122,7 +143,14 @@ module ResearchNotes
 
         element[attribute] = Addressable::URI.parse("#{prefix}/#{relative}").normalize.to_s
         if element.name == "img"
-          element["class"] = (element["class"].to_s.split + ["img-fluid"]).uniq.join(" ")
+          media = element.parent.name == "a" && standalone?(element) ? element.parent : element
+          figure = media.parent.name == "figure"
+          restore_caption(media) if figure
+          block = figure || (media.parent.name == "p" && standalone?(media))
+          if block && %w[class width height style].none? { |attr| element.key?(attr) }
+            element.add_class("post-figure-image")
+          end
+          element.add_class("img-fluid")
           element["data-zoomable"] = "true"
           element["loading"] ||= "lazy"
         end

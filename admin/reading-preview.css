@@ -27,6 +27,35 @@ html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]
   overflow-wrap: anywhere;
 }
 
+/* Captions change an image paragraph into a figure. Chrome's default figure
+   margins otherwise narrow only the captioned chart by 40px on each side. */
+html[data-theme] body [data-rich-text-preview] figure {
+  margin: 1.75em 0;
+}
+
+/* A normal-mode image block is a figure or a paragraph containing the
+   image alone. The optional link otherwise shrinks to the image's width. */
+html[data-theme] body [data-rich-text-preview] :is(figure > a, p > a:only-child):has(> img:only-child) {
+  display: block;
+}
+
+html[data-theme] body [data-rich-text-preview] :is(
+  figure > img:only-of-type,
+  figure > a > img:only-child,
+  p > img:only-child,
+  p > a:only-child > img:only-child
+):not([class], [width], [height], [style]) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+html[data-theme] body [data-rich-text-preview] figcaption {
+  margin-top: 0.65em;
+  font-size: 0.875em;
+  line-height: 1.65;
+}
+
 html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) :is(strong, b) {
   color: var(--cms-reading-emphasis);
   font-weight: 700;
@@ -59,3 +88,10 @@ html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]
 html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h4 { font-size: 1.5em; }
 html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h5 { font-size: 1.25em; }
 html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h6 { font-size: 1.125em; }
+
+/* Width belongs to the whole figure so the caption stays with the chart. */
+html[data-theme] body [data-rich-text-preview] figure.notes-figure-center { margin-inline: auto; }
+html[data-theme] body [data-rich-text-preview] figure.notes-figure-left { margin-inline: 0 auto; }
+html[data-theme] body [data-rich-text-preview] figure.notes-figure-right { margin-inline: auto 0; }
+html[data-theme] body [data-rich-text-preview] figure[class^="notes-figure-"] img { display: block; width: 100%; height: auto; }
+html[data-theme] body [data-rich-text-preview] figure figcaption:empty { display: none; }

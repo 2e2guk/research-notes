@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -37,6 +38,20 @@ def verify(source: Path, built: Path) -> None:
             raise ValueError(f"CMS page or configuration is missing: {relative}")
     if (source / "admin/config.yml").read_bytes() != (built / "admin/config.yml").read_bytes():
         raise ValueError("The deployed CMS configuration differs from its source")
+
+    for name in ("image-layout.js", "image-layout.css", "image-optimizer.js", "png-worker.js", "storage.js", "storage.css"):
+        if not (built / "admin" / name).is_file():
+            raise ValueError(f"Missing image or storage asset: {name}")
+    runtime = (output_vendor / "sveltia-cms.js").read_text()
+    if not all(hook in runtime for hook in ("globalThis.extendNotesImage", "globalThis.optimizeNotesImage")):
+        raise ValueError("Reapply the Sveltia image hooks when upgrading the vendor bundle")
+    report = json.loads((built / "admin/storage.json").read_text())
+    pages_bytes = sum(path.stat().st_size for path in built.rglob("*")
+                      if path.is_file() and not path.is_symlink()
+                      and not any(part.startswith(".") for part in path.relative_to(built).parts))
+    if report["bytes"] != pages_bytes:
+        raise ValueError(f"Storage report does not match final Pages files: {report['bytes']} vs {pages_bytes}")
+    print(f"PASS: Pages report includes all {pages_bytes} bytes")
 
     launchers = list(built.rglob("*.command"))
     if launchers or (built / "scripts/serve_editor.py").exists():

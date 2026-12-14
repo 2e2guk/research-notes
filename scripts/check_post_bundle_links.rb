@@ -42,6 +42,16 @@ body = <<~'MARKDOWN'
 
   {% include post_image.liquid file="diagram.svg" alt="Helper image" caption="Existing helper" %}
 
+  Attached figure.<figure><img src="./images/diagram.svg" alt="CMS figure"><figcaption>Fig. 3 비교</figcaption></figure>
+
+  Layout.<figure class="notes-figure-right" style="width: 63%"><img src="./images/diagram.svg" alt="Right" title="Test"><figcaption></figcaption></figure>
+
+  <figure class="notes-figure-left" style="width: 41%"><a href="https://example.org/"><img src="./images/diagram.svg" alt="Left"></a><figcaption>Fig. 4</figcaption></figure>
+
+  Text ![Inline icon](images/diagram.svg) after.
+
+  <figure><img src="./images/diagram.svg" width="42" alt="Sized"></figure>
+
   ```html
   <img src="images/literal.png">
   ```
@@ -100,6 +110,15 @@ MARKDOWN
     image = html.at_css("img[alt='Relative image']")
     check(image["class"].split.include?("img-fluid"), "CMS image is not responsive")
     check(image["data-zoomable"] == "true", "CMS image is missing theme zoom support")
+    check(image.classes.include?("post-figure-image"), "Plain image does not share the article width")
+    check(html.at_css("img[alt='CMS figure']").classes.include?("post-figure-image"), "Captioned image does not share the article width")
+    check(!html.at_css("img[alt='Inline icon']").classes.include?("post-figure-image"), "Inline icon was enlarged")
+    check(!html.at_css("img[alt='Sized']").classes.include?("post-figure-image"), "Explicit image width was overridden")
+    right = html.at_css("figure.notes-figure-right")
+    left = html.at_css("figure.notes-figure-left")
+    check(right&.[]("style") == "width: 63%" && right.at_css("img")["title"] == "Test", "Image layout or title was lost")
+    check(left&.[]("style") == "width: 41%" && left.at_css("figcaption")&.text == "Fig. 4", "Linked figure lost its layout or caption")
+    check(left.at_css("a > img")["src"] == "#{prefix}/images/diagram.svg", "Linked figure lost its image")
     expected_links = {
       "Code" => "#{prefix}/code/example.py?download=1#L1",
       "Attachment" => "#{prefix}/files/note.md",
@@ -115,6 +134,7 @@ MARKDOWN
     check(html.at_css("pre img")["src"] == "images/inside-pre.png", "Preformatted HTML was rewritten")
     check(html.at_css("script").text.include?('src="images/inside-script.png"'), "Script contents were rewritten")
     check(html.at_css("figcaption").text == "Existing helper", "Existing helper caption changed")
+    check(html.at_css("img[alt='CMS figure'] + figcaption")&.text == "Fig. 3 비교", "CMS caption markup leaked into text")
     index = Nokogiri::HTML5.fragment(File.read(File.join(destination, "index.html")))
     check(index.at_css("img[alt='Relative image']")["src"] == "#{prefix}/images/diagram.svg", "Excerpt image URL was not rewritten")
     feed = Nokogiri::XML(File.read(File.join(destination, "feed.xml")))
@@ -128,6 +148,10 @@ MARKDOWN
     check(File.read(File.join(source, "_posts/#{bundle}/#{bundle}.md")) == body, "Source Markdown changed")
   end
 end
+
+linked_figure = '<figure><a href="/"><img src="images/diagram.svg"></a>&lt;figcaption&gt;&lt;em&gt;literal&lt;/em&gt;&lt;/figcaption&gt;</figure>'
+rendered = Nokogiri::HTML5.fragment(ResearchNotes::PostBundleLinks.rewrite(linked_figure, "/assets/posts/example"))
+check(rendered.at_css("figure > figcaption")&.text == "<em>literal</em>" && !rendered.at_css("em"), "Caption text became markup")
 
 %w[images/../outside.png images/%2e%2e/outside.png code/a/../../outside.py files/%5c..%5coutside.txt images/%00.png].each do |path|
   begin
