@@ -135,7 +135,7 @@ title: Row fixture
 
 <figure><img src="/math-test/assets/square.svg" alt="B"><figcaption>Middle</figcaption></figure>
 
-![C](/math-test/assets/fixture.svg)
+<figure><img src="/math-test/assets/fixture.svg" alt="C"><figcaption>오른쪽</figcaption></figure>
 
 ![D](/math-test/assets/fixture.svg)
 
@@ -148,7 +148,30 @@ Do not cross this paragraph.
     expect(cards).to_have_count(5)
     first = cards.first.locator(".notes-layout")
     count = first.locator("select[data-row-count]")
-    columns = page.locator("[data-rich-text-preview]").last.locator("figure[data-notes-column]")
+    preview = page.locator("[data-rich-text-preview]").last
+    columns = preview.locator("figure[data-notes-column]")
+    individual = first.locator("[data-caption-mode=individual]")
+    group = first.locator("[data-caption-mode=group]")
+    field = first.locator("[data-group-caption]")
+    caption = preview.locator(".notes-group-caption:visible")
+    text = '그림 3. "정답" & 예측 <em>비교</em> + 95%'
+
+    def check_group_caption():
+        expect(field).to_have_value(text)
+        expect(caption).to_have_count(1)
+        expect(caption).to_have_text(text)
+        expect(caption.locator("em")).to_have_count(0)
+        expect(columns.locator("figcaption:visible")).to_have_count(0)
+        expect(caption).to_have_css("text-align", "center")
+        assert caption.evaluate("""el => {
+          const box = el.getBoundingClientRect();
+          const images = [...el.closest('[data-rich-text-preview]').querySelectorAll('figure[data-notes-column] img')];
+          const rects = images.map(img => img.getBoundingClientRect());
+          return rects.every(r => r.bottom <= box.top + 1) &&
+            Math.abs(box.left + box.right - rects[0].left - rects.at(-1).right) < 2;
+        }""")
+
+    expect(group).to_be_hidden()
     expect(count).to_have_value("2")
     assert count.locator("option").evaluate_all("opts => opts.map(o => o.value)") == ["2", "3", "4"]
     count.select_option("3")
@@ -156,19 +179,36 @@ Do not cross this paragraph.
     check_row(page, 3)
     widths = columns.evaluate_all("ns => ns.map(n => n.getBoundingClientRect().width)")
     assert max(widths) - min(widths) < 1
+    expect(cards.locator("[data-caption-mode=group]:visible")).to_have_count(1)
+    expect(field).to_be_hidden()
+    expect(columns.locator("figcaption:visible")).to_have_text(["Middle", "오른쪽"])
+    group.click()
+    field.fill(text)
+    check_group_caption()
+    expect(cards.first.locator('[data-key-path$=":caption"]')).to_be_hidden()
     cards.nth(1).locator(".notes-layout [type=number]").fill("28")
     expect(columns.nth(1)).to_have_attribute("data-notes-column", "28")
+    check_group_caption()
     page.get_by_role("button", name="Save", exact=True).click()
     page.locator("[data-entry-draft-root]").wait_for(state="detached")
     page.get_by_text("Row fixture", exact=True).click()
     expect(count).to_have_value("3")
     check_row(page, 3)
     expect(columns.nth(1)).to_have_attribute("data-notes-column", "28")
+    check_group_caption()
+    individual.click()
+    expect(caption).to_have_count(0)
+    expect(field).to_be_hidden()
+    expect(cards.first.locator('[data-key-path$=":caption"]')).to_be_visible()
+    expect(columns.locator("figcaption:visible")).to_have_text(["Middle", "오른쪽"])
     expect(columns.nth(1).locator("figcaption")).to_have_text("Middle")
+    group.click()
+    check_group_caption()
     count.select_option("4")
     first.locator("[data-pair=height]").click()
     check_row(page, 4, match_height=True)
     expect(columns.last.locator("img")).to_have_attribute("alt", "D")
+    check_group_caption()
     count.select_option("3")
     first.locator("[data-pair=height]").click()
     check_row(page, 3, match_height=True)
@@ -178,8 +218,11 @@ Do not cross this paragraph.
     expect(count).to_have_value("3")
     first.locator("[data-pair=split]").click()
     expect(columns).to_have_count(0)
-    expect(page.locator("[data-rich-text-preview]").last.locator("figure.notes-figure-center")).to_have_count(4)
-    print("PASS: 3/4 images, paragraph boundary, gutters, equal widths, resize, save/reopen, height and split")
+    expect(preview.locator("figure.notes-figure-center")).to_have_count(4)
+    expect(caption).to_have_count(0)
+    expect(group).to_be_hidden()
+    expect(preview.locator("figcaption:visible")).to_have_text(["Middle", "오른쪽"])
+    print("PASS: 3/4 images, paragraph boundary, gutters, equal widths, resize, save/reopen, height, caption modes and split")
 
 
 if __name__ == "__main__":

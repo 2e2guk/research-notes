@@ -129,6 +129,38 @@ module ResearchNotes
       node if node&.name == "figure"
     end
 
+    # Keep the original captions in Markdown. In a complete row only its
+    # first figure can opt in to a single, plain-text caption for the group.
+    def self.add_group_caption(row, figures)
+      encoded = figures.first["data-notes-caption"].to_s[/\Agroup:(.*)\z/m, 1]
+      return if encoded.nil? || encoded.match?(/%(?![0-9a-f]{2})/i)
+
+      text = URI::DEFAULT_PARSER.unescape(encoded)
+      return unless text.valid_encoding? && !text.include?("\0")
+
+      figures.each do |figure|
+        # Non-bundle images can also have escaped captions after prose.
+        media = figure.element_children.first
+        restore_caption(media) if media && %w[img a].include?(media.name)
+        figure.xpath("./figcaption").remove
+      end
+      return if text.strip.empty?
+
+      group = Nokogiri::XML::Node.new("figure", row.document)
+      group["class"] = "notes-figure-group"
+      caption = Nokogiri::XML::Node.new("figcaption", row.document)
+      caption["class"] = "notes-group-caption"
+      # HTML minification collapses literal line breaks. Keep each line
+      # plain text, even when it contains what looks like HTML.
+      text.split(/\r\n?|\n/, -1).each_with_index do |line, index|
+        caption.add_child(Nokogiri::XML::Node.new("br", row.document)) unless index.zero?
+        caption.add_child(Nokogiri::XML::Text.new(line, row.document))
+      end
+      row.add_previous_sibling(group)
+      group.add_child(row)
+      group.add_child(caption)
+    end
+
     # Explicit middle columns extend an existing left/right pair. Only wrap
     # complete rows, so deleting a figure cannot pull in a neighboring row.
     def self.group_figures(tree)
@@ -153,6 +185,14 @@ module ResearchNotes
         row["style"] = "--notes-gaps: #{figures.length - 1}" if figures.length > 2
         left.add_previous_sibling(row)
         figures.each { |figure| row.add_child(figure) }
+        add_group_caption(row, figures)
+        changed = true
+      end
+      # Inactive group captions and incomplete rows are editor state only.
+      tree.css("figure[data-notes-caption]").each do |figure|
+        next if figure.ancestors.any? { |a| %w[pre code].include?(a.name) }
+
+        figure.remove_attribute("data-notes-caption")
         changed = true
       end
       changed

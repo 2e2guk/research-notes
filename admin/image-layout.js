@@ -5,18 +5,37 @@
   const DEFAULT = "100-center";
   const widthPattern = /[1-9]\d?(?:\.\d{1,2})?|100/.source;
   const positions = "left|middle|right|center";
-  const layoutPattern = new RegExp("^(" + widthPattern + ")-(" + positions + ")$");
-  const figure = '<figure class="notes-figure-(?<notesAlign>' + positions + ')" style="width: (?<notesWidth>' + widthPattern + ')%">';
+  // The row caption belongs to its first card. Keep the native per-image
+  // captions intact so changing display mode is reversible after saving.
+  const captionPattern = /(?:individual|group):(?:[\w.!~*'()-]|%[\da-fA-F]{2})*/.source;
+  const layoutPattern = new RegExp("^(" + widthPattern + ")-(" + positions + ")(?:\\|(" + captionPattern + "))?$");
+  const figure = '<figure class="notes-figure-(?<notesAlign>' + positions + ')" style="width: (?<notesWidth>' +
+    widthPattern + ')%"(?: data-notes-caption="(?<notesCaption>' + captionPattern + ')")?>';
   function layout(value) {
-    const [, width, align] = layoutPattern.exec(value) || layoutPattern.exec(DEFAULT);
-    return { width, align };
+    const [, width, align, caption = ""] = layoutPattern.exec(value) || layoutPattern.exec(DEFAULT);
+    return { width, align, caption };
+  }
+  function readCaption(value) {
+    if (value) {
+      const [mode, encoded] = value.split(":");
+      try {
+        if (encoded != null && (mode === "group" || mode === "individual")) {
+          return { mode, text: decodeURIComponent(encoded) };
+        }
+      } catch { /* Hand-edited invalid encoding falls back to individual captions. */ }
+    }
+    return { mode: "individual", text: "" };
+  }
+  function withCaption(size, caption) {
+    return caption ? size + "|" + caption : size;
   }
   function wrap(props, render) {
-    const { width, align } = layout(props.notesLayout);
-    if (!props.src || (width === "100" && align === "center")) return render(props);
+    const { width, align, caption } = layout(props.notesLayout);
+    if (!props.src || (width === "100" && align === "center" && !caption)) return render(props);
+    const attr = caption ? ' data-notes-caption="' + caption + '"' : "";
     // Native captioned figures keep URLs, links, titles and alt escaping intact.
     return render({ ...props, caption: props.caption || " " })
-      .replace("<figure>", '<figure class="notes-figure-' + align + '" style="width: ' + width + '%">')
+      .replace("<figure>", '<figure class="notes-figure-' + align + '" style="width: ' + width + '%"' + attr + '>')
       .replace("<figcaption> </figcaption>", "<figcaption></figcaption>");
   }
 
@@ -28,8 +47,8 @@
       pattern: new RegExp(def.pattern.source.replace("<figure>", "(?:<figure>|" + figure + ")"), def.pattern.flags),
       fromBlock(match) {
         const props = def.fromBlock(match);
-        const { notesWidth, notesAlign } = match.groups;
-        if (notesWidth) props.notesLayout = notesWidth + "-" + notesAlign;
+        const { notesWidth, notesAlign, notesCaption } = match.groups;
+        if (notesWidth) props.notesLayout = withCaption(notesWidth + "-" + notesAlign, notesCaption);
         return props;
       },
       toBlock: (props) => wrap(props, def.toBlock),
@@ -37,7 +56,8 @@
       fromBlockHTML(el) {
         const props = def.fromBlockHTML(el);
         if (props && el.localName === "figure") {
-          const value = el.style.width.replace(/%$/, "") + "-" + el.className.replace(/^notes-figure-/, "");
+          const value = withCaption(el.style.width.replace(/%$/, "") + "-" +
+            el.className.replace(/^notes-figure-/, ""), el.dataset.notesCaption);
           if (layoutPattern.test(value)) props.notesLayout = value;
         }
         return props;
@@ -46,10 +66,11 @@
         if (!props.src || !layoutPattern.test(props.notesLayout) || props.notesLayout === DEFAULT) {
           return def.toBlockHTML(props);
         }
-        const { width, align } = layout(props.notesLayout);
+        const { width, align, caption } = layout(props.notesLayout);
         const node = def.toBlockHTML({ ...props, caption: props.caption || " " });
         node.className = "notes-figure-" + align;
         node.style.width = width + "%";
+        if (caption) node.dataset.notesCaption = caption;
         if (!props.caption) node.querySelector("figcaption").textContent = "";
         return node;
       },
@@ -83,22 +104,43 @@
   function previewRows(preview) {
     const columns = new Map();
     const spacers = new Set();
+    const obsolete = new Set(preview.querySelectorAll(":scope > [data-notes-row-caption]"));
     for (const left of preview.querySelectorAll(":scope > figure.notes-figure-left")) {
       const empty = [];
       const row = rowFrom(left, (fig) => {
         let node = fig.nextSibling;
         while (node && (node.nodeType === Node.COMMENT_NODE ||
           (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) ||
-          node.matches?.("p:empty:not([id], [class])"))) {
-          if (node.nodeType === Node.ELEMENT_NODE) empty.push(node);
+          node.matches?.("p:empty:not([id], [class]), [data-notes-row-caption]"))) {
+          if (node.localName === "p") empty.push(node);
           node = node.nextSibling;
         }
         return node?.matches?.("figure") ? node : null;
       }, fig => layout(fig.style.width.replace(/%$/, "-") + fig.className.replace(/^notes-figure-/, "")));
       if (!row.length) continue;
-      for (const fig of row) columns.set(fig, row.length - 1);
+      const { mode, text } = readCaption(left.dataset.notesCaption);
+      const shared = mode === "group";
+      for (const fig of row) {
+        columns.set(fig, row.length - 1);
+        if (shared) fig.dataset.notesShared = text.trim() ? "caption" : "empty";
+        else delete fig.dataset.notesShared;
+      }
+      // Only this extra label belongs to us. Leave Svelte's own figures,
+      // caption text and comment anchors in place across preview updates.
+      if (shared && text.trim()) {
+        const last = row.at(-1);
+        let label = last.nextSibling;
+        if (!obsolete.delete(label)) {
+          label = document.createElement("div");
+          label.className = "notes-group-caption";
+          label.dataset.notesRowCaption = "";
+          last.after(label);
+        }
+        if (label.textContent !== text) label.textContent = text;
+      }
       empty.forEach(p => spacers.add(p));
     }
+    for (const label of obsolete) label.remove();
     for (const p of preview.querySelectorAll(":scope > p[data-notes-spacer]")) {
       if (!spacers.has(p)) delete p.dataset.notesSpacer;
     }
@@ -106,6 +148,7 @@
     for (const fig of preview.querySelectorAll(":scope > figure[data-notes-column]")) {
       if (!columns.has(fig)) {
         delete fig.dataset.notesColumn;
+        delete fig.dataset.notesShared;
         fig.style.removeProperty("--notes-share");
         fig.style.removeProperty("--notes-gaps");
       }
@@ -204,6 +247,14 @@
     return [left, 100 - left];
   }
 
+  function writeLayout(card, input, value) {
+    if (input.value === value) return;
+    input.value = value;
+    lastLayout.set(card, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    schedule();
+  }
+
   // Validate the entire change before updating Sveltia's native fields.
   async function applyLayouts(cards, values) {
     const closed = cards.filter(c => !layoutInput(c));
@@ -217,13 +268,16 @@
     const inputs = cards.map(layoutInput);
     if (inputs.some((input, i) => !input || input.disabled || input.readOnly || !layoutPattern.test(values[i]))) return false;
     inputs.forEach((input, i) => {
-      const value = values[i] === DEFAULT ? "" : values[i];
-      if (input.value === value) return;
-      input.value = value;
-      lastLayout.set(cards[i], value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      let { caption } = layout(input.value);
+      // Splitting a row restores individual captions. Keep the shared text
+      // available if the author later groups the same first image again.
+      if (caption && !values[i].endsWith("-left")) {
+        caption = caption.replace(/^group:/, "individual:");
+        if (caption === "individual:") caption = "";
+      }
+      const value = withCaption(values[i], caption);
+      writeLayout(cards[i], input, value === DEFAULT ? "" : value);
     });
-    schedule();
     return true;
   }
 
@@ -253,6 +307,11 @@
         <button type="button" data-pair="height" title="원본 비율에 맞춰 그림의 높이를 비슷하게 맞춥니다">높이 맞춤</button>
         <button type="button" data-pair="split" title="한 줄에 놓인 그림을 각 너비 그대로 한 장씩 가운데 정렬합니다">분리</button>
         <span role="status"></span>
+      </div>
+      <div class="notes-captions" role="group" aria-label="캡션 표시 방식" hidden>
+        <button type="button" data-caption-mode="individual">개별 캡션</button>
+        <button type="button" data-caption-mode="group">묶음 캡션</button>
+        <textarea data-group-caption aria-label="묶음 캡션" rows="2" placeholder="그림 전체에 표시할 캡션을 입력하세요." hidden></textarea>
       </div>`;
     const slider = panel.querySelector('[type="range"]');
     const number = panel.querySelector('[type="number"]');
@@ -264,10 +323,21 @@
     const equal = pair.querySelector('[data-pair="equal"]');
     const height = pair.querySelector('[data-pair="height"]');
     const split = pair.querySelector('[data-pair="split"]');
+    const captions = panel.querySelector(".notes-captions");
+    const captionField = captions.querySelector("textarea");
+    const modes = captions.querySelectorAll("[data-caption-mode]");
     let activeCount = 0;
     const sync = () => {
       const { width, align } = layout(input.value);
       const row = currentRow(card);
+      const { mode, text } = readCaption(row.length ? cardLayout(row[0]).caption : "");
+      card.toggleAttribute("data-notes-shared", mode === "group");
+      captions.hidden = row[0] !== card;
+      if (!captions.hidden) {
+        for (const button of modes) button.setAttribute("aria-pressed", button.dataset.captionMode === mode);
+        captionField.hidden = mode !== "group";
+        if (document.activeElement !== captionField && captionField.value !== text) captionField.value = text;
+      }
       slider.max = number.max = String(row.length ? 101 - row.length : 100);
       if (slider.valueAsNumber !== Math.round(Number(width))) slider.value = width;
       if (document.activeElement !== number && number.value !== width) number.value = width;
@@ -275,7 +345,7 @@
         const active = String(button.dataset.align === (align === "middle" ? "center" : align));
         if (button.getAttribute("aria-pressed") !== active) button.setAttribute("aria-pressed", active);
       }
-      for (const el of panel.querySelectorAll("button,input,select")) el.disabled = input.disabled || input.readOnly;
+      for (const el of panel.querySelectorAll("button,input,select,textarea")) el.disabled = input.disabled || input.readOnly;
       const available = row.length && row[0] !== card ? [] : availableCards(card);
       pair.hidden = available.length < 2;
       if (pair.hidden) return;
@@ -304,6 +374,23 @@
       status.textContent = "";
       sync();
     };
+    function setCaption(mode) {
+      if (input.disabled || input.readOnly || currentRow(card)[0] !== card) return;
+      const { width, align } = layout(input.value);
+      const text = captionField.value;
+      const caption = mode === "individual" && !text ? "" : mode + ":" + encodeURIComponent(text);
+      writeLayout(card, input, withCaption(width + "-" + align, caption));
+    }
+    for (const button of modes) button.onclick = () => {
+      setCaption(button.dataset.captionMode);
+      sync();
+      if (!captionField.hidden) captionField.focus({ preventScroll: true });
+    };
+    captionField.oninput = event => {
+      event.stopPropagation();
+      if (!event.isComposing) setCaption("group");
+    };
+    captionField.addEventListener("compositionend", () => setCaption("group"));
     pair.onclick = async (event) => {
       const mode = event.target.dataset.pair;
       if (!mode) return;

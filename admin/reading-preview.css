@@ -125,3 +125,19 @@ html[data-theme] body [data-rich-text-preview] > p[data-notes-spacer] {
 html[data-theme] body [data-rich-text-preview] > figure.notes-figure-right[data-notes-column] + * {
   clear: both;
 }
+html[data-theme] body [data-rich-text-preview] > figure[data-notes-shared] > figcaption {
+  display: none;
+}
+html[data-theme] body [data-rich-text-preview] > figure[data-notes-shared="caption"] {
+  margin-bottom: 0;
+}
+html[data-theme] body [data-rich-text-preview] > .notes-group-caption {
+  clear: both;
+  padding-top: 0.65em;
+  margin-bottom: 2em;
+  font-size: 0.875em;
+  line-height: 1.65;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -156,3 +156,8 @@ html[data-theme="dark"] .post {
   overflow-wrap: anywhere;
 }
 .post #markdown-content .notes-figure-row > figure > a { display: block; }
+.post #markdown-content .notes-figure-group > .notes-figure-row { margin: 0; }
+.post #markdown-content .notes-group-caption {
+  text-align: center;
+  overflow-wrap: anywhere;
+}

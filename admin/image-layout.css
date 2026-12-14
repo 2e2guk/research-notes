@@ -61,7 +61,7 @@ html body .notes-layout button:hover { background-color: #8996a124; }
   color: inherit;
 }
 .notes-layout :focus-visible { outline: 2px solid var(--notes-accent); outline-offset: 2px; }
-.notes-layout .notes-pair:not([hidden]) {
+.notes-layout :is(.notes-pair, .notes-captions):not([hidden]) {
   display: flex;
   flex: 1 0 100%;
   align-items: center;
@@ -71,5 +71,20 @@ html body .notes-layout button:hover { background-color: #8996a124; }
   border-top: 1px solid #808b963d;
 }
 .notes-layout .notes-pair > span:first-child { margin-right: 5px; font-weight: 600; }
-html body .notes-layout .notes-pair [hidden] { display: none; }
+html body .notes-layout [hidden] { display: none; }
+/* Override Sveltia's inline-field layout without unmounting stored captions. */
+[data-component-name="linked-image"][data-notes-shared] [data-key-path$=":caption"] { display: none !important; }
 .notes-layout .notes-pair [role="status"] { font-size: 12px; }
+.notes-layout .notes-captions textarea {
+  box-sizing: border-box;
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: light-dark(#fff, #131516);
+  border: 1px solid #808b9670;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
