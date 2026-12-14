@@ -119,28 +119,40 @@ module ResearchNotes
       text.replace(caption)
     end
 
-    # Two adjacent, complementary CMS layouts are a row. Empty paragraphs
-    # can be left by the Markdown parser when a figure follows prose.
-    def self.pair_figures(tree)
+    # Kramdown can leave an empty paragraph when a figure follows prose.
+    def self.next_figure(figure)
+      node = figure.next_sibling
+      while node && (node.comment? || (node.text? && node.text.strip.empty?) ||
+                     (node.name == "p" && node.children.empty? && node.attributes.empty?))
+        node = node.next_sibling
+      end
+      node if node&.name == "figure"
+    end
+
+    # Explicit middle columns extend an existing left/right pair. Only wrap
+    # complete rows, so deleting a figure cannot pull in a neighboring row.
+    def self.group_figures(tree)
       changed = false
       tree.css("figure.notes-figure-left").each do |left|
-        next if left.ancestors.any? { |a| %w[pre code].include?(a.name) || a["class"] == "notes-figure-row" }
+        next if left.ancestors.any? { |a| %w[pre code].include?(a.name) || a.classes.include?("notes-figure-row") }
 
-        right = left.next_sibling
-        while right && (right.comment? || (right.text? && right.text.strip.empty?) ||
-                        (right.name == "p" && right.children.empty? && right.attributes.empty?))
-          right = right.next_sibling
+        figures = [left]
+        following = next_figure(left)
+        while following&.classes&.include?("notes-figure-middle")
+          figures << following
+          following = next_figure(following)
         end
-        next unless right&.name == "figure" && right.classes.include?("notes-figure-right")
+        next unless following&.classes&.include?("notes-figure-right")
 
-        widths = [left, right].map { |fig| fig["style"].to_s[/\Awidth:\s*([1-9]\d?)%;?\z/, 1].to_i }
-        next unless widths.sum == 100
+        figures << following
+        widths = figures.map { |fig| fig["style"].to_s[/\Awidth:\s*([1-9]\d?(?:\.\d{1,2})?)%;?\z/, 1] }
+        next unless widths.all? && widths.sum(&:to_r) == 100
 
         row = Nokogiri::XML::Node.new("div", tree.document)
         row["class"] = "notes-figure-row"
+        row["style"] = "--notes-gaps: #{figures.length - 1}" if figures.length > 2
         left.add_previous_sibling(row)
-        row.add_child(left)
-        row.add_child(right)
+        figures.each { |figure| row.add_child(figure) }
         changed = true
       end
       changed
@@ -183,7 +195,7 @@ module ResearchNotes
         end
         changed = true
       end
-      changed = true if pair_figures(tree)
+      changed = true if group_figures(tree)
       changed ? tree.to_html : html
     end
 

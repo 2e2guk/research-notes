@@ -90,26 +90,30 @@ html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]
 html[data-theme] body :is([data-rich-text-preview], [data-lexical-editor="true"]) > h6 { font-size: 1.125em; }
 
 /* Width belongs to the whole figure so the caption stays with the chart. */
-html[data-theme] body [data-rich-text-preview] figure.notes-figure-center { margin-inline: auto; }
+html[data-theme] body [data-rich-text-preview] :is(figure.notes-figure-center, figure.notes-figure-middle) { margin-inline: auto; }
 html[data-theme] body [data-rich-text-preview] figure.notes-figure-left { margin-inline: 0 auto; }
 html[data-theme] body [data-rich-text-preview] figure.notes-figure-right { margin-inline: auto 0; }
 html[data-theme] body [data-rich-text-preview] figure[class^="notes-figure-"] img { display: block; width: 100%; height: auto; }
 html[data-theme] body [data-rich-text-preview] figure figcaption:empty { display: none; }
 
-/* Keep Svelte's independent blocks in place. Both floats start at the
-   same height and reserve a 12px gutter, just like the published flex row. */
+/* Keep Svelte's independent blocks in place. Reserve the same space for
+   gaps as the published flex row, with the last column flush right. */
 html[data-theme] body [data-rich-text-preview]:has(> figure[data-notes-column]) {
   display: flow-root;
 }
 html[data-theme] body [data-rich-text-preview] > figure[data-notes-column] {
   /* Do not animate from the standalone width/margins during a card update. */
   transition: none !important;
-  width: calc((100% - 12px) * var(--notes-share)) !important;
+  --notes-gap: min(12px, 25% / var(--notes-gaps));
+  width: calc((100% - var(--notes-gaps) * var(--notes-gap)) * var(--notes-share)) !important;
+  float: left;
   margin: 0 0 1.75em;
   overflow-wrap: anywhere;
 }
+html[data-theme] body [data-rich-text-preview] > figure.notes-figure-middle[data-notes-column] {
+  margin-left: var(--notes-gap);
+}
 html[data-theme] body [data-rich-text-preview] > figure.notes-figure-left[data-notes-column] {
-  float: left;
   clear: both;
 }
 html[data-theme] body [data-rich-text-preview] > figure.notes-figure-right[data-notes-column] {

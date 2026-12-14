@@ -3,8 +3,10 @@
 (() => {
   "use strict";
   const DEFAULT = "100-center";
-  const layoutPattern = /^([1-9]\d?|100)-(left|center|right)$/;
-  const figure = '<figure class="notes-figure-(?<notesAlign>left|center|right)" style="width: (?<notesWidth>[1-9]\\d?|100)%">';
+  const widthPattern = /[1-9]\d?(?:\.\d{1,2})?|100/.source;
+  const positions = "left|middle|right|center";
+  const layoutPattern = new RegExp("^(" + widthPattern + ")-(" + positions + ")$");
+  const figure = '<figure class="notes-figure-(?<notesAlign>' + positions + ')" style="width: (?<notesWidth>' + widthPattern + ')%">';
   function layout(value) {
     const [, width, align] = layoutPattern.exec(value) || layoutPattern.exec(DEFAULT);
     return { width, align };
@@ -60,25 +62,41 @@
   const controls = new WeakMap();
   const layoutInput = card => card?.querySelector(fieldSelector + ' input[type="text"]');
 
+  // A row starts on the left, ends on the right and totals exactly 100%.
+  // "middle" is reserved for explicit groups, so ordinary centered images
+  // cannot accidentally turn into columns. Match the Jekyll renderer.
+  function rowFrom(first, next, read) {
+    const row = [];
+    let total = 0;
+    for (let item = first; item && total < 10000; item = next(item)) {
+      const { width, align } = read(item);
+      if (!row.length ? align !== "left" : !["middle", "right"].includes(align)) break;
+      row.push(item);
+      total += Math.round(Number(width) * 100);
+      if (align === "right") return total === 10000 ? row : [];
+    }
+    return [];
+  }
+
   // Sveltia owns each preview block (including invisible comment anchors).
   // Mark the columns without moving the nodes or touching the editable text.
   function previewRows(preview) {
     const columns = new Map();
     const spacers = new Set();
     for (const left of preview.querySelectorAll(":scope > figure.notes-figure-left")) {
-      let right = left.nextSibling;
       const empty = [];
-      while (right && (right.nodeType === Node.COMMENT_NODE ||
-        (right.nodeType === Node.TEXT_NODE && !right.textContent.trim()) ||
-        right.matches?.("p:empty"))) {
-        if (right.nodeType === Node.ELEMENT_NODE) empty.push(right);
-        right = right.nextSibling;
-      }
-      if (!right?.matches?.("figure.notes-figure-right")) continue;
-      const widths = [left, right].map(f => Number(/^([1-9]\d?)%$/.exec(f.style.width)?.[1]));
-      if (widths[0] + widths[1] !== 100) continue;
-      columns.set(left, widths[0]);
-      columns.set(right, widths[1]);
+      const row = rowFrom(left, (fig) => {
+        let node = fig.nextSibling;
+        while (node && (node.nodeType === Node.COMMENT_NODE ||
+          (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) ||
+          node.matches?.("p:empty:not([id], [class])"))) {
+          if (node.nodeType === Node.ELEMENT_NODE) empty.push(node);
+          node = node.nextSibling;
+        }
+        return node?.matches?.("figure") ? node : null;
+      }, fig => layout(fig.style.width.replace(/%$/, "-") + fig.className.replace(/^notes-figure-/, "")));
+      if (!row.length) continue;
+      for (const fig of row) columns.set(fig, row.length - 1);
       empty.forEach(p => spacers.add(p));
     }
     for (const p of preview.querySelectorAll(":scope > p[data-notes-spacer]")) {
@@ -89,12 +107,15 @@
       if (!columns.has(fig)) {
         delete fig.dataset.notesColumn;
         fig.style.removeProperty("--notes-share");
+        fig.style.removeProperty("--notes-gaps");
       }
     }
-    for (const [fig, width] of columns) {
-      if (fig.dataset.notesColumn === String(width)) continue;
+    for (const [fig, gaps] of columns) {
+      const width = parseFloat(fig.style.width);
+      if (fig.dataset.notesColumn === String(width) && fig.style.getPropertyValue("--notes-gaps") === String(gaps)) continue;
       fig.dataset.notesColumn = width;
       fig.style.setProperty("--notes-share", width / 100);
+      fig.style.setProperty("--notes-gaps", gaps);
     }
   }
 
@@ -102,8 +123,7 @@
   // empty boundary to the next card, never intervening text or a component.
   function adjacentImage(card, previous = false) {
     const direction = previous ? "previousSibling" : "nextSibling";
-    const sibling = (node) => {
-      let next = node[direction];
+    const skipEmpty = (next) => {
       while (next && (next.nodeType === Node.COMMENT_NODE ||
         (next.nodeType === Node.TEXT_NODE && !next.textContent.trim()) ||
         next.matches?.("br, span[data-lexical-text]:empty, p:empty, p:has(> br:only-child)"))) {
@@ -111,42 +131,104 @@
       }
       return next;
     };
-    let next = sibling(card);
-    if (!next && card.parentElement?.matches("p")) next = sibling(card.parentElement);
-    if (next?.matches?.("p")) next = previous ? next.lastElementChild : next.firstElementChild;
+    let next = skipEmpty(card[direction]);
+    if (!next && card.parentElement?.matches("p")) next = skipEmpty(card.parentElement[direction]);
+    // Lexical inserts a managed <br> after the last image in a paragraph.
+    if (next?.matches?.("p")) next = skipEmpty(previous ? next.lastChild : next.firstChild);
     return next?.matches?.(cardSelector) ? next : null;
   }
 
-  function partner(card, input) {
-    const { width, align } = layout(input.value);
-    if (align === "center") return null;
-    const other = layoutInput(adjacentImage(card, align === "right"));
-    const opposite = align === "left" ? "right" : "left";
-    return other?.value === (100 - width) + "-" + opposite ? other : null;
+  // Collapsing the card unmounts Sveltia's input but does not split its row.
+  const lastLayout = new WeakMap();
+  function cardLayout(card) {
+    const input = layoutInput(card);
+    if (input) lastLayout.set(card, input.value);
+    return layout(lastLayout.get(card));
+  }
+  function currentRow(card) {
+    let first = card;
+    if (cardLayout(card).align === "center") return [];
+    if (cardLayout(first).align === "right") first = adjacentImage(first, true);
+    while (first && cardLayout(first).align === "middle") first = adjacentImage(first, true);
+    const row = rowFrom(first, adjacentImage, cardLayout);
+    return row.includes(card) ? row : [];
   }
 
-  function matchedWidth(card, next) {
+  // Stop at another complete row. The 1% lower bound allows at most 100
+  // columns. Do not silently take a figure from a neighboring group.
+  function availableCards(card) {
+    const cards = [card];
+    while (cards.length < 100) {
+      const next = adjacentImage(cards.at(-1));
+      if (!next || rowFrom(next, adjacentImage, cardLayout).length) break;
+      cards.push(next);
+    }
+    return cards;
+  }
+
+  // Apportion hundredths of a percent. Cumulative rounding ensures even
+  // thirds add up exactly, including after manual resizing of one column.
+  function distribute(weights, total = 10000) {
+    let sum = weights.reduce((a, b) => a + b, 0);
+    const widths = new Array(weights.length);
+    for (const i of weights.map((_, i) => i).sort((a, b) => weights[a] - weights[b])) {
+      if (weights[i] * total >= sum * 100) break;
+      widths[i] = 1;
+      sum -= weights[i];
+      total -= 100;
+    }
+    let cumulative = 0, allocated = 0;
+    return weights.map((weight, i) => {
+      if (widths[i]) return widths[i];
+      cumulative += weight;
+      const end = Math.round(total * cumulative / sum);
+      const share = end - allocated;
+      allocated = end;
+      return share / 100;
+    });
+  }
+
+  function matchedWidths(row) {
     // A collapsed or offscreen card may have no thumbnail yet. Use the
     // original preview images when they map one-to-one to the image cards.
-    const cards = [...card.closest("[data-lexical-editor]").querySelectorAll(cardSelector)];
+    const cards = [...row[0].closest("[data-lexical-editor]").querySelectorAll(cardSelector)];
     const photos = document.querySelectorAll("[data-rich-text-preview] img");
-    const ratios = [card, next].map(c => {
+    const ratios = row.map(c => {
       const photo = photos.length === cards.length && photos[cards.indexOf(c)];
       const img = photo?.naturalWidth ? photo : c.querySelector("img");
       return img?.naturalWidth / img?.naturalHeight;
     });
-    const [a, b] = ratios;
-    if (!a || !b) return null;
-    return Math.min(99, Math.max(1, Math.round(100 * a / (a + b))));
+    if (!ratios.every(a => Number.isFinite(a) && a > 0)) return null;
+    if (row.length > 2) return distribute(ratios);
+    const left = Math.min(99, Math.max(1, Math.round(100 * ratios[0] / (ratios[0] + ratios[1]))));
+    return [left, 100 - left];
   }
 
-  function writeLayout(input, width, align) {
-    const value = width + "-" + align;
-    if (input.disabled || input.readOnly || !layoutPattern.test(value)) return;
-    input.value = value === DEFAULT ? "" : value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    controls.get(input)?.();
+  // Validate the entire change before updating Sveltia's native fields.
+  async function applyLayouts(cards, values) {
+    const closed = cards.filter(c => !layoutInput(c));
+    if (closed.length) {
+      for (const c of closed) c.querySelector('button[aria-expanded="false"]')?.click();
+      await new Promise(requestAnimationFrame);
+      if (!cards[0].isConnected) return false;
+      const available = availableCards(cards[0]);
+      if (cards.some((c, i) => c !== available[i])) return false;
+    }
+    const inputs = cards.map(layoutInput);
+    if (inputs.some((input, i) => !input || input.disabled || input.readOnly || !layoutPattern.test(values[i]))) return false;
+    inputs.forEach((input, i) => {
+      const value = values[i] === DEFAULT ? "" : values[i];
+      if (input.value === value) return;
+      input.value = value;
+      lastLayout.set(cards[i], value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    schedule();
+    return true;
   }
+
+  const centered = card => cardLayout(card).width + "-center";
+  const column = (width, i, widths) => width + (i === 0 ? "-left" : i === widths.length - 1 ? "-right" : "-middle");
 
   function attach(field, input) {
     const card = field.closest(cardSelector);
@@ -156,7 +238,7 @@
     panel.innerHTML = `
       <div class="notes-size">
         <input type="range" min="1" max="100" aria-label="그림 너비 조절">
-        <label><input type="number" min="1" max="100" step="1" aria-label="그림 너비 퍼센트">%</label>
+        <label><input type="number" min="1" max="100" step="0.01" aria-label="그림 너비 퍼센트">%</label>
       </div>
       <div class="notes-align" role="group" aria-label="그림 정렬">
         <button type="button" data-align="left">왼쪽</button>
@@ -166,9 +248,10 @@
       <button class="notes-reset" type="button" title="본문 너비 100%, 가운데 정렬">초기화</button>
       <div class="notes-pair" hidden>
         <span>다음 그림과 나란히</span>
+        <select data-row-count aria-label="한 줄에 놓을 그림 수" hidden></select>
         <button type="button" data-pair="equal">반반</button>
-        <button type="button" data-pair="height" title="원본 비율에 맞춰 두 그림의 높이를 비슷하게 맞춥니다">높이 맞춤</button>
-        <button type="button" data-pair="split" title="두 그림의 너비를 유지하고 한 장씩 가운데 정렬합니다">분리</button>
+        <button type="button" data-pair="height" title="원본 비율에 맞춰 그림의 높이를 비슷하게 맞춥니다">높이 맞춤</button>
+        <button type="button" data-pair="split" title="한 줄에 놓인 그림을 각 너비 그대로 한 장씩 가운데 정렬합니다">분리</button>
         <span role="status"></span>
       </div>`;
     const slider = panel.querySelector('[type="range"]');
@@ -177,71 +260,94 @@
     const reset = panel.querySelector(".notes-reset");
     const pair = panel.querySelector(".notes-pair");
     const status = pair.querySelector('[role="status"]');
+    const count = pair.querySelector("select");
+    const equal = pair.querySelector('[data-pair="equal"]');
+    const height = pair.querySelector('[data-pair="height"]');
+    const split = pair.querySelector('[data-pair="split"]');
+    let activeCount = 0;
     const sync = () => {
       const { width, align } = layout(input.value);
-      if (slider.value !== width) slider.value = width;
+      const row = currentRow(card);
+      slider.max = number.max = String(row.length ? 101 - row.length : 100);
+      if (slider.valueAsNumber !== Math.round(Number(width))) slider.value = width;
       if (document.activeElement !== number && number.value !== width) number.value = width;
       for (const button of buttons) {
-        const active = String(button.dataset.align === align);
+        const active = String(button.dataset.align === (align === "middle" ? "center" : align));
         if (button.getAttribute("aria-pressed") !== active) button.setAttribute("aria-pressed", active);
       }
-      const joined = !!partner(card, input);
-      pair.hidden = !adjacentImage(card) || (joined && align === "right");
-      pair.querySelector('[data-pair="split"]').hidden = !joined;
-      pair.querySelector('[data-pair="equal"]').setAttribute("aria-pressed", joined && width === "50");
-      pair.querySelector('[data-pair="height"]').setAttribute("aria-pressed",
-        joined && align === "left" && width !== "50" && matchedWidth(card, adjacentImage(card)) === Number(width));
-      for (const el of panel.querySelectorAll("button,input")) el.disabled = input.disabled || input.readOnly;
+      for (const el of panel.querySelectorAll("button,input,select")) el.disabled = input.disabled || input.readOnly;
+      const available = row.length && row[0] !== card ? [] : availableCards(card);
+      pair.hidden = available.length < 2;
+      if (pair.hidden) return;
+      const limit = available.length;
+      if (count.options.length !== limit - 1) {
+        count.replaceChildren(...available.slice(1).map((_, i) => new Option((i + 2) + "장", String(i + 2))));
+        activeCount = -1;
+      }
+      if (activeCount !== row.length) {
+        activeCount = row.length;
+        count.value = String(activeCount || 2);
+      }
+      count.hidden = limit === 2;
+      const label = limit === 2 ? "다음 그림과 나란히" : "한 줄에 나란히";
+      if (pair.firstElementChild.textContent !== label) pair.firstElementChild.textContent = label;
+      const equalLabel = count.value === "2" ? "반반" : "같은 너비";
+      if (equal.textContent !== equalLabel) equal.textContent = equalLabel;
+      split.hidden = !row.length;
+      const matches = widths => row.length === Number(count.value) &&
+        row.every((item, i) => Number(cardLayout(item).width) === widths?.[i]);
+      const even = matches(distribute(row.map(() => 1)));
+      equal.setAttribute("aria-pressed", even);
+      height.setAttribute("aria-pressed", !even && row.length > 0 && matches(matchedWidths(row)));
     };
-    function set(width, align) {
-      // Update the native Sveltia field, never the Lexical contenteditable.
-      writeLayout(input, width, align);
-    }
+    count.onchange = () => {
+      status.textContent = "";
+      sync();
+    };
     pair.onclick = async (event) => {
       const mode = event.target.dataset.pair;
-      const next = adjacentImage(card);
-      if (!mode || !next) return;
+      if (!mode) return;
       status.textContent = "";
-      // A collapsed card has no mounted fields. Open it through its own control.
-      if (!next.querySelector(fieldSelector)) {
-        next.querySelector('button[aria-expanded="false"]')?.click();
-        await new Promise(requestAnimationFrame);
-      }
-      if (!input.isConnected || adjacentImage(card) !== next) return;
-      const other = layoutInput(next);
-      if (!other || other.disabled || other.readOnly) {
-        status.textContent = "다음 이미지 카드를 펼쳐 주세요.";
+      const old = currentRow(card);
+      const size = mode === "split" ? 0 : Number(count.value);
+      const needed = Math.max(size, old.length);
+      const cards = availableCards(card).slice(0, needed);
+      if (cards.length !== needed || needed < 2) return;
+      const selected = cards.slice(0, size);
+      const widths = mode === "height" ? matchedWidths(selected) : distribute(selected.map(() => 1));
+      if (!widths) {
+        status.textContent = "카드를 펼치고 그림이 모두 보이면 다시 눌러 주세요.";
         return;
       }
-      let width = 50;
-      if (mode === "height") {
-        width = matchedWidth(card, next);
-        if (!width) {
-          status.textContent = "두 그림을 불러온 뒤 다시 눌러 주세요.";
-          return;
-        }
-      }
-      if (mode === "split") {
-        set(layout(input.value).width, "center");
-        writeLayout(other, layout(other.value).width, "center");
-      } else {
-        set(width, "left");
-        writeLayout(other, 100 - width, "right");
+      if (!await applyLayouts(cards, [...widths.map(column), ...cards.slice(size).map(centered)])) {
+        status.textContent = "이미지 카드를 모두 펼쳐 주세요.";
       }
     };
     function resize(width) {
-      const other = partner(card, input);
-      const { align } = layout(input.value);
-      set(width, align);
-      if (other && width < 100) writeLayout(other, 100 - width, layout(other.value).align);
+      const row = currentRow(card);
+      if (!row.length) {
+        applyLayouts([card], [width + "-" + cardLayout(card).align]);
+        return;
+      }
+      const weights = row.filter(c => c !== card).map(c => Number(cardLayout(c).width));
+      const widths = distribute(weights, 10000 - Math.round(width * 100));
+      widths.splice(row.indexOf(card), 0, width);
+      applyLayouts(row, widths.map(column));
+    }
+    function separate(value) {
+      const row = currentRow(card);
+      if (!row.length) row.push(card);
+      applyLayouts(row, row.map(c => c === card ? value : centered(c)));
     }
     slider.oninput = () => resize(slider.valueAsNumber);
     number.oninput = () => {
       if (number.value && number.validity.valid) resize(number.valueAsNumber);
     };
     number.onblur = () => { number.value = layout(input.value).width; };
-    for (const button of buttons) button.onclick = () => set(slider.value, button.dataset.align);
-    reset.onclick = () => set(100, "center");
+    for (const button of buttons) button.onclick = () => {
+      if (button.getAttribute("aria-pressed") !== "true") separate(cardLayout(card).width + "-" + button.dataset.align);
+    };
+    reset.onclick = () => separate(DEFAULT);
     panel.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target === number) {
         event.preventDefault();

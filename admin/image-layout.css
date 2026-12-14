@@ -26,7 +26,7 @@ html body .notes-layout-field { flex-wrap: wrap; }
   cursor: pointer;
   accent-color: var(--notes-accent);
 }
-.notes-layout label, html body .notes-layout button {
+.notes-layout label, html body .notes-layout button, html body .notes-layout select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -41,7 +41,8 @@ html body .notes-layout-field { flex-wrap: wrap; }
   white-space: nowrap;
   box-sizing: border-box;
 }
-html body .notes-layout button { cursor: pointer; }
+html body .notes-layout :is(button, select) { cursor: pointer; }
+html body .notes-layout select { appearance: auto; }
 html body .notes-layout button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--notes-accent) 12%, transparent);
   border-color: var(--notes-accent);
@@ -51,7 +52,7 @@ html body .notes-layout button[aria-pressed="true"] {
 html body .notes-layout .notes-reset { border-color: transparent; }
 html body .notes-layout button:hover { background-color: #8996a124; }
 .notes-layout input[type="number"] {
-  width: 4.5ch;
+  width: 6.75ch;
   text-align: right;
   font: inherit;
   border: none;
@@ -70,5 +71,5 @@ html body .notes-layout button:hover { background-color: #8996a124; }
   border-top: 1px solid #808b963d;
 }
 .notes-layout .notes-pair > span:first-child { margin-right: 5px; font-weight: 600; }
-html body .notes-layout .notes-pair button[hidden] { display: none; }
+html body .notes-layout .notes-pair [hidden] { display: none; }
 .notes-layout .notes-pair [role="status"] { font-size: 12px; }

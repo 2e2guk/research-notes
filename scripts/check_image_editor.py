@@ -39,6 +39,19 @@ class Handler(fixture.FixtureHandler):
         self.wfile.write(page.encode())
 
 
+def check_row(page, count, match_height=False):
+    # The preview may still be opening after navigating back to the entry.
+    page.wait_for_function("""([count, matchHeight]) => {
+      const figures = [...document.querySelectorAll('[data-rich-text-preview] figure[data-notes-column]')];
+      if (figures.length !== count || !figures.every(f => f.querySelector('img')?.naturalWidth)) return false;
+      const boxes = figures.map(f => f.getBoundingClientRect());
+      const heights = figures.map(f => f.querySelector('img').getBoundingClientRect().height);
+      return (!matchHeight || Math.max(...heights) - Math.min(...heights) < 1) &&
+        boxes.every((b, i) => b.width > 0 && Math.abs(b.top - boxes[0].top) < 1 &&
+          (!i || Math.abs(b.left - boxes[i - 1].right - 12) < 1));
+    }""", arg=[count, match_height], timeout=5000)
+
+
 def exercise(page, base):
     fixture.open_fixture(page, base)
     page.locator(".notes-storage-button").click()
@@ -60,15 +73,9 @@ def exercise(page, base):
     page.get_by_text("Math fixture", exact=True).click()
     expect(columns.first).to_have_attribute("data-notes-column", "60")
     expect(columns.last.locator("figcaption")).to_have_text("Fig. 3")
-    # The preview may still be opening after navigating back to the entry.
     expect(columns.first).to_be_visible()
     expect(columns.last).to_be_visible()
-    page.wait_for_function("""() => {
-      const figures = [...document.querySelectorAll('[data-rich-text-preview] figure[data-notes-column]')];
-      if (figures.length !== 2 || !figures.every(f => f.querySelector('img')?.naturalWidth)) return false;
-      const [l, r] = figures.map(f => f.getBoundingClientRect());
-      return Math.abs(l.top - r.top) < 1 && Math.abs(r.left - l.right - 12) < 1;
-    }""", timeout=5000)
+    check_row(page, 2)
     left, right = columns.evaluate_all("ns => ns.map(n => n.getBoundingClientRect().toJSON())")
     assert abs(left["top"] - right["top"]) < 1 and abs(right["left"] - left["right"] - 12) < 1
     assert abs(left["width"] / right["width"] - 1.5) < 0.01
@@ -113,14 +120,78 @@ def exercise(page, base):
     print("PASS: storage, paired and separate images, caption/link, Markdown, save/reopen, reset and PNG paste")
 
 
+def exercise_rows(page, base):
+    # Give the middle image a different aspect ratio from the 2:1 fixture.
+    page.route("**/math-test/seed.json", lambda r: r.fulfill(json={
+        "files": ["posts/review.md", "assets/fixture.svg", "assets/square.svg"],
+    }))
+    page.route("**/math-test/assets/square.svg", lambda r: r.fulfill(
+        content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'))
+    page.route("**/math-test/posts/review.md", lambda r: r.fulfill(content_type="text/plain", body='''---
+title: Row fixture
+---
+
+![A](/math-test/assets/fixture.svg)
+
+<figure><img src="/math-test/assets/square.svg" alt="B"><figcaption>Middle</figcaption></figure>
+
+![C](/math-test/assets/fixture.svg)
+
+![D](/math-test/assets/fixture.svg)
+
+Do not cross this paragraph.
+
+![E](/math-test/assets/fixture.svg)
+'''))
+    fixture.open_fixture(page, base, "Row fixture")
+    cards = page.locator(CARD)
+    expect(cards).to_have_count(5)
+    first = cards.first.locator(".notes-layout")
+    count = first.locator("select[data-row-count]")
+    columns = page.locator("[data-rich-text-preview]").last.locator("figure[data-notes-column]")
+    expect(count).to_have_value("2")
+    assert count.locator("option").evaluate_all("opts => opts.map(o => o.value)") == ["2", "3", "4"]
+    count.select_option("3")
+    first.locator("[data-pair=equal]").click()
+    check_row(page, 3)
+    widths = columns.evaluate_all("ns => ns.map(n => n.getBoundingClientRect().width)")
+    assert max(widths) - min(widths) < 1
+    cards.nth(1).locator(".notes-layout [type=number]").fill("28")
+    expect(columns.nth(1)).to_have_attribute("data-notes-column", "28")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.locator("[data-entry-draft-root]").wait_for(state="detached")
+    page.get_by_text("Row fixture", exact=True).click()
+    expect(count).to_have_value("3")
+    check_row(page, 3)
+    expect(columns.nth(1)).to_have_attribute("data-notes-column", "28")
+    expect(columns.nth(1).locator("figcaption")).to_have_text("Middle")
+    count.select_option("4")
+    first.locator("[data-pair=height]").click()
+    check_row(page, 4, match_height=True)
+    expect(columns.last.locator("img")).to_have_attribute("alt", "D")
+    count.select_option("3")
+    first.locator("[data-pair=height]").click()
+    check_row(page, 3, match_height=True)
+    expect(columns.last.locator("img")).to_have_attribute("alt", "C")
+    cards.nth(1).locator('button[aria-expanded="true"]').first.click()
+    expect(cards.nth(1).locator(".notes-layout")).to_have_count(0)
+    expect(count).to_have_value("3")
+    first.locator("[data-pair=split]").click()
+    expect(columns).to_have_count(0)
+    expect(page.locator("[data-rich-text-preview]").last.locator("figure.notes-figure-center")).to_have_count(4)
+    print("PASS: 3/4 images, paragraph boundary, gutters, equal widths, resize, save/reopen, height and split")
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel="chrome", headless=True)
-                tab = browser.new_page(viewport={"width": 1512, "height": 982}, locale="en-US", reduced_motion="reduce")
-                exercise(tab, f"http://127.0.0.1:{server.server_port}")
+                for test in (exercise, exercise_rows):
+                    tab = browser.new_page(viewport={"width": 1512, "height": 982}, locale="en-US", reduced_motion="reduce")
+                    test(tab, f"http://127.0.0.1:{server.server_port}")
+                    tab.close()
                 browser.close()
         finally:
             server.shutdown()

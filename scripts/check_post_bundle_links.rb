@@ -48,6 +48,12 @@ body = <<~'MARKDOWN'
 
   <figure class="notes-figure-left" style="width: 41%"><a href="https://example.org/"><img src="./images/diagram.svg" alt="Left"></a><figcaption>Fig. 4</figcaption></figure>
 
+  Three images.<figure class="notes-figure-left" style="width: 33.34%"><img src="./images/diagram.svg" alt="One"><figcaption>A</figcaption></figure>
+
+  <figure class="notes-figure-middle" style="width: 33.33%"><a href="/"><img src="./images/diagram.svg" alt="Two"></a><figcaption>B</figcaption></figure>
+
+  <figure class="notes-figure-right" style="width: 33.33%"><img src="./images/diagram.svg" alt="Three"><figcaption>C</figcaption></figure>
+
   Text ![Inline icon](images/diagram.svg) after.
 
   <figure><img src="./images/diagram.svg" width="42" alt="Sized"></figure>
@@ -119,6 +125,11 @@ MARKDOWN
     check(right&.[]("style") == "width: 63%" && right.at_css("img")["title"] == "Test", "Image layout or title was lost")
     check(left&.[]("style") == "width: 41%" && left.at_css("figcaption")&.text == "Fig. 4", "Linked figure lost its layout or caption")
     check(left.at_css("a > img")["src"] == "#{prefix}/images/diagram.svg", "Linked figure lost its image")
+    row = html.at_css(".notes-figure-row")
+    check(row && row["style"] == "--notes-gaps: 2", "Three-column row missing or incorrect gutter count")
+    check(row.css("img").map { |img| img["alt"] } == %w[One Two Three], "Incorrect column order")
+    check(row.css("figcaption").map(&:text) == %w[A B C], "Lost a column caption")
+    check(row.at_css("a > img")["src"] == "#{prefix}/images/diagram.svg", "Linked middle image was lost")
     expected_links = {
       "Code" => "#{prefix}/code/example.py?download=1#L1",
       "Attachment" => "#{prefix}/files/note.md",
@@ -154,8 +165,16 @@ right = '<figure class="notes-figure-right" style="width: 36%"><img src="images/
 pair = ResearchNotes::PostBundleLinks.rewrite("#{left}<p></p>\n#{right}<p>After</p>", "/assets/posts/example")
 row = Nokogiri::HTML5.fragment(pair).at_css(".notes-figure-row")
 check(row && row.css("figure").length == 2 && row.text == "Fig. 3", "Adjacent images did not share a row")
-check(ResearchNotes::PostBundleLinks.rewrite(pair, "/assets/posts/example") == pair, "Row was nested on a second render")
-["#{left}<p>Between</p>#{right}", "#{left}Text#{right}", left + right.sub("36%", "50%"), "<pre>#{left}#{right}</pre>"].each do |separate|
+middle = '<figure class="notes-figure-middle" style="width: 20%"><img src="images/middle.png"></figure>'
+four = left.sub("64%", "24%") + middle + "<!-- gap -->\n" + middle + right
+rows = ResearchNotes::PostBundleLinks.rewrite(four + left + right, "/assets/posts/example")
+check(Nokogiri::HTML5.fragment(rows).css(".notes-figure-row").map { |r| r.css("figure").length } == [4, 2], "Neighboring rows merged")
+check(ResearchNotes::PostBundleLinks.rewrite(rows, "/assets/posts/example") == rows, "Row was nested on a second render")
+[
+  "#{left}<p>Between</p>#{right}", "#{left}Text#{right}", left + right.sub("36%", "50%"), "<pre>#{left}#{right}</pre>",
+  "<code>#{four}</code>", four.sub("20%", "20.01%"), four.sub("20%", "20.000%"), four.sub("20%", "bad%"),
+  four.sub("<!-- gap -->", "<p>Between</p>"), four.sub("notes-figure-middle", "notes-figure-center"), four.sub(right, "")
+].each do |separate|
   rendered = ResearchNotes::PostBundleLinks.rewrite(separate, "/assets/posts/example")
   check(!rendered.include?("notes-figure-row"), "Unrelated images were grouped")
 end
@@ -173,4 +192,4 @@ check(rendered.at_css("figure > figcaption")&.text == "<em>literal</em>" && !ren
   end
 end
 
-puts "PASS: bundle images and links, baseurl variants, excerpts/feed, legacy helper/posts, raw files, draft exclusion, source preservation, and traversal guards"
+puts "PASS: bundle images and links, multi-image rows, baseurl variants, excerpts/feed, legacy helper/posts, raw files, draft exclusion, source preservation, and traversal guards"

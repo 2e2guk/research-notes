@@ -135,17 +135,19 @@ html[data-theme="dark"] .post {
 }
 
 /* Width belongs to the whole figure so the caption stays with the chart. */
-.post #markdown-content figure.notes-figure-center { margin-inline: auto; }
+.post #markdown-content figure.notes-figure-center,
+.post #markdown-content figure.notes-figure-middle { margin-inline: auto; }
 .post #markdown-content figure.notes-figure-left { margin-inline: 0 auto; }
 .post #markdown-content figure.notes-figure-right { margin-inline: auto 0; }
 .post #markdown-content figure[class^="notes-figure-"] img { display: block; width: 100%; height: auto; }
 .post #markdown-content figure figcaption:empty { display: none; }
 
-/* Let flex-shrink divide the gutter in proportion to the authored widths. */
+/* Keep at least 75% of the row for the figures, even on a narrow screen.
+   Flex-shrink shares the remaining width in proportion to the authored sizes. */
 .post #markdown-content .notes-figure-row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: min(12px, 25% / var(--notes-gaps, 1));
   margin-block: 1.75em;
 }
 .post #markdown-content .notes-figure-row > figure {
