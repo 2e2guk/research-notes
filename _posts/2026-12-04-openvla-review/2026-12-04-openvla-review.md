@@ -326,7 +326,7 @@ $$
 \mathcal{L}_{\mathrm{batch}}^{\mathrm{action}} = \frac{1}{B}\sum_{b=1}^{B}\left(\frac{1}{7}\sum_{j=1}^{7}\mathcal{L}_{b,j}\right) = \frac{1}{7B}\sum_{b=1}^{B}\sum_{j=1}^{7}\mathcal{L}_{b,j}
 $$
 
-실제 Code 상으로는, \<EOS> token까직 학습의 대상이며, EOS까지 포함하면, 
+실제 Code 상으로는, \<EOS> token까지 학습의 대상이며, EOS까지 포함하면, 
 
 $$
 y_{t,8} = \mathrm{<EOS>}, 
@@ -336,6 +336,68 @@ $$
 와 같이 한 sample에 대한 Training objective function 을 작성할 수 있다.
 
 ##### 3.3 Training setup
+
+앞선 3.2절에서는 정답 action token에 부여한 확률을 이용해 CE loss를 계산하고, 이 loss가 작아지도록 모델의 parameter Θ를 학습한다고 했다.
+
+그러면 **OpenVLA는 어떤 가중치로 학습을 시작할까? 그리고 2절에서 살펴본 6개의 구성 요소 중 어떤 모듈의 parameter가 Θ에 포함될까?**
+
+###### 3.3.1 가중치 초기화
+
+OpenVLA는 **이미 image와 text를 함께 처리하도록 학습된 Prismatic-7B VLM**을 출발점으로 사용한다.
+
+구체적으로, vision encoder를 구성하는 Dinov2와 SigLIP은 각각의 pretrained weight로 초기화한다. 그리고 Prismatic VLM의 checkpoint에서 MLP projector와 Llama 2 7B의 가중치를 불러온다. 이때 checkpoint에 vision encoder의 가중치도 포함되어 있으면 해당 가중치를 불러와 사용한다.
+
+**그러면 로봇의 action을 예측하기 위해 output layer는 새로 초기화**해야 할까?
+
+2절에서 설명했듯이, OpenVLA는 Llama tokenizer의 기존 vocabulary에서 256개의 token ID를 action token으로 재사용한다. 따라서 **기존 LLM의 input embedding과 LM head를 그대로 가져와** 각 action token이 어떤 상황에서 예측되어야 하는지를 로봇의 demonstration data로 학습할 수 있다.
+
+###### 3.3.2 학습 대상 모듈
+
+OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT**한다. 이때 학습되는 모듈은 2절의 구성 요소 중 **② Vision encoder(Dinov2, SigLIP), ③ MLP projector, ⑤ Backbone LLM(Llama 2 7B)**이다.
+
+여기서 한 가지 궁금한 점이 있다. 3.2.3절에서 image token에 해당하는 위치는 CE loss 계산에서 제외한다고 했다. 그런데 vision encoder는 어떻게 학습되는 것일까?
+
+예를 들어, “컵을 집어라”라는 instruction이 주어졌다고 하자. 같은 위치에서 출발하더라도 컵이 그리퍼의 왼쪽에 있는지, 오른쪽에 있는지에 따라 그리퍼를 이동시켜야 하는 방향은 달라진다.
+
+이때 모델이 이동 방향에 해당하는 action token에 부여하는 확률은 컵의 위치를 담은 image representation 에 따라 달라질 수 있다. 따라서 **action token 위치에서 계산한 loss의 gradient가 LLM과 MLP projector를 거쳐 vision encoder까지 전달된다.** 즉, image token 자체를 예측하는 loss가 없어도 vision encoder를 학습시킬 수 있다.
+
+실제로 저자들은 BridgeData V2를 이용한 사전 실험에서 vision encoder를 함께 FT했을 때 더 높은 task success rate를 얻었다. 저자들은 **정밀한 로봇 제어에 필요한 물체의 세부적인 위치 정보를 기존 vision encoder가 충분히 포착하지 못할 수 있다**고 보았다. 추가로, VLM과는 다르게, 예측해야 할 대상이 language token 에서 action token으로 바뀌었기 때문에, vision encoder 를 freeze 하는 것 보다, action token 예측에 필요한 representation 을 잘 뽑을 수 있도록 학습시키는 것이 성능 향상을 가져왔을 수도 있다고 생각한다.
+
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2000.16.24.png" alt=""><figcaption>table 10(appendix). Frozen vision encoder(left) vs Fine-tuned vision encoder(right)</figcaption></figure>
+
+한편, Action tokenizer, Llama tokenizer, Action de-tokenizer 및 역정규화는 정해진 규칙과 통계값에 따라 데이터를 변환한다. 이 과정에서 사용하는 규칙과 통계값은 CE loss를 통해 업데이트되지 않는다.
+
+###### 3.3.3 하이퍼파라미터 및 학습 환경
+
+저자들은 최종 모델을 학습하기에 앞서, BridgeData V2에서 입력 이미지의 해상도와 learning rate 등을 바꿔 가며 실험하였다.
+
+예를 들어, 입력 이미지의 해상도를 224 × 224에서 384 × 384로 높였을 때 학습 시간은 약 3배로 늘어났으나, 해당 실험에서는 성능 차이가 관찰되지 않았다. 이에 따라 **최종 모델에서는 224 × 224 resolution 의 이미지를 사용**하였다.
+
+또한, 여러 learning rate를 비교한 결과 **2 × 10⁻⁵로 고정**했을 때 가장 좋은 성능을 얻었으며, learning rate warmup을 적용했을 때 추가적인 이점은 관찰되지 않았다.
+
+논문과 공개된 checkpoint의 학습 설정, 공식 코드를 바탕으로 최종 모델의 학습 환경을 정리하면 다음과 같다.
+
+| 항목 | 설정 |
+| --- | --- |
+| Input image resolution | 224 × 224 |
+| Optimizer | AdamW |
+| Learning rate | 2 × 10⁻⁵ (constant) |
+| Warmup ratio / Weight decay | 0 / 0 |
+| Max gradient norm | 1.0 |
+| Batch size per GPU | 32 |
+| Global batch size | 2,048 |
+| GPU | NVIDIA A100 64장 |
+| 분산 학습 및 메모리 관리 | FSDP, BF16 mixed precision, gradient checkpointing |
+| 최종 학습량 (논문 기준) | 27 epochs |
+| 학습 시간 | 14일 (약 21,500 A100 GPU-hours) |
+
+여기서 3.2.3절의 batch size B는 2,048이다. 각 GPU에서 32개의 sample을 처리하고, 총 64개의 GPU를 사용하므로 한 번의 parameter update에 32 × 64 = 2,048개의 sample을 사용한다.
+
+이때 sample 하나는 3.2.1절에서 설명한 **demonstration의 한 시점에 해당하는 image observation, instruction, action의 묶음**이다. 따라서 각 sample에 7개의 action token과 EOS token 1개가 포함된다면, 한 번의 update에 총 **2,048 × 8 = 16,384개 위치**의 정답 token이 사용된다.
+
+저자들은 **training data에 대한 action token prediction accuracy가 95%를 넘어설 때까지** 실제 로봇의 task 수행 성능도 계속 향상되었다고 보고했다. 여기서 95%는 학습 중 정답 action token을 맞힌 비율을 의미한다.
+
+학습 시에는 앞선 정답 action token을 알고 있으므로 teacher forcing을 적용할 수 있었다. 그렇다면 **정답 action token이 주어지지 않는 inference 시에는 7개의 action token을 어떻게 생성하고, 이를 실제 로봇의 행동으로 변환할까?** 다음 절에서 알아본다.
 
 ### 4. Inference
 
@@ -350,3 +412,9 @@ $$
 OpenVLA 는 standard Next-token prediction objective 로 학습되며, Autoregressive 하게, 그리고 teacher forcing을 적용해 next token prediction 을 진행한다. 그런데, 7개 action token 들 간에는 어떠한 시간적 상관관계도 없으며, 그렇다고 상관관계가 아예 없는 것도 아니다. 
 
 그러면, 꼭 autoregressive manner 로 7개 action token 들을 예측하지 않아도 되지 않나? 적어도 $\Delta X$ 안의 x, y, z 이동값들은 서로 따로 병렬화해서 한번에 동시에 생성하거나, robot action 을 예측하는 시점을 묶어서 처리하는 편이 더 좋지 않을까?
+
+언어는 어순이라는 특성이 있으니까 autoregressive 방식으로 다음 단어를 예측하는 것이 자연스럽지만, 근데 7D robot action은 동일한 시점에 수행되는 하나의 행동을 구성하는 값들인데, 굳이 autoregressive 한 방식으로 예측 해야 하는가?
+
+##### 7.2 ddd
+
+Vision encoder를 FT하면 실제로 fine-grained spatial information을 더 잘 표현하게 되는가? 그렇다면 vision encoder의 어느 layer에서, 어떤 형태의 spatial representation이 변화하는가?
