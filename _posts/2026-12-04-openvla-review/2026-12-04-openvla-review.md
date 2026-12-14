@@ -544,7 +544,7 @@ $$
 
 <figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2001.50.04.png" alt=""><figcaption>fig.8 Orig. BridgeData V2. gripper의 출발 위치는 조작 대상 물체 바로 위이다.</figcaption></figure>
 
-저자들은 각 방법에 동일한 task와 초기 상태를 주고, 4.4절에서 살펴본 것처럼 관찰과 행동을 반복시켰다. 이렇게 **하나의 초기 상태에서 policy를 실행해 task 수행 결과를 평가하는 한 번의 시도를 rollout**이라고 한다.
+저자들은 각 방법에 동일한 task와 초기 상태를 주고, 4.4절(closed loop robot control)에서 살펴본 것처럼 관찰과 행동을 반복시켰다. 이렇게 **하나의 초기 상태에서 policy를 실행해 task 수행 결과를 평가하는 한 번의 시도를 rollout**이라고 한다.
 
 그렇다면 앞서 예로 든 두 컵의 경우에는 어떤 결과를 얻었을까?
 
@@ -556,14 +556,16 @@ $$
 
 비교 대상은 OpenX의 일부 데이터로 처음부터 학습한 RT-1-X와 Octo, 그리고 인터넷 데이터로 사전학습된 모델을 활용한 비공개 VLA인 RT-2-X이다. WidowX에서는 17개 task를 10회씩, Google robot에서는 12개 task를 5회씩 평가하였다.
 
-| Policy | Parameter 수 | WidowX 170회 | Google robot 60회 |
+| Policy | \# Parameter | WidowX 170회 | Google robot 60회 |
 | --- | --- | --- | --- |
 | RT-1-X | 35M | 18.5% | 33.3% |
 | Octo | 93M | 20.0% | 26.7% |
 | RT-2-X | 55B | 50.6% | 78.3% |
 | OpenVLA | 7B | 70.6% | 85.0% |
 
-원 논문의 Fig. 3, 4와 부록 B의 Table 4, 6을 정리한 결과이다. OpenVLA와 RT-2-X의 차이는 WidowX에서 20.0%p, Google robot에서 6.7%p이다. 그렇다면 **초록에서 이야기한 16.5%p는 어디에서 나온 값일까?**
+원 논문의 Fig. 3, 4와 부록 B의 Table 4, 6을 정리한 결과이다. OpenVLA와 RT-2-X의 차이는 WidowX에서 20.0%p, Google robot에서 6.7%p이다. 그렇다면 **초록에서 이야기한 16.5%p는 어디에서 나온 값일까?**<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.14.03.png" alt=""><figcaption>(fig.3) BridgeData V2 WidowX robot evaluation tasks and results.</figcaption></figure>
+
+![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.15.34.png)
 
 부록에서 task별 점수를 합산해 보면 OpenVLA는 WidowX에서 120점, Google robot에서 51점을 얻었다. RT-2-X는 각각 86점, 47점을 얻었다. 두 로봇에서 얻을 수 있는 총 230점을 기준으로 차이를 계산하면 다음과 같다.
 
