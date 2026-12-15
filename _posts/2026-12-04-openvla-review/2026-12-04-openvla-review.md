@@ -41,7 +41,7 @@ WidowX와 Google Robot에서 추가 FT없이(out-of-the-box) 29개 Task를 평�
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.33.55.png)
 
-또한, Franka-Tabletop에서 OpenVLA 변형 모델에 LoRA를 적용한 결과, **전체 parameter의 약 1.4%만을 학습하고도 Full-FT와 유사한 성공률**을 얻었다.
+또한, Franka-Tabletop에서 vision encoder를 DinoV2 + SigLIP 에서, SigLIP 단일로 사용하는 OpenVLA 변형 모델에 **LoRA**를 적용한 결과, **전체 parameter의 약 1.4%만을 학습하고도 Full-FT와 유사한 성공률**을 얻었다.
 
 ***
 
