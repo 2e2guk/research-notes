@@ -21,6 +21,28 @@ CoRL 2024 poster session
 
 ### **0. Takeaways**
 
+![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.22.32.png)
+
+OpenVLA는 pre-trained prismatic VLM을 Open-X-Embodiment의 실제 robot demonstration 970k건의 data로 FT한 open-source 7B VLA 이다. 
+
+![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.30.52.png)
+
+핵심은, Robot의 action prediction 문제를 **next-token prediction**으로 해결했다는 점이다. 
+
+**한 시점의 7D robot action 을 7개의 action token 으로 표현**한다. 
+
+현재 image와 자연어 instruction 이 주어지면, 이 7개의 token 을 하나씩 autoregressive 하게 예측하고, 이를 다시 robot 이 수행할 수 있는 실제 행동인 7D robot action 으로 변환한다.
+
+<figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.27.52.png" alt=""><figcaption>(left) WidowX evaluation results</figcaption></figure>
+
+<figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.28.14.png" alt=""><figcaption>(right) Google robot evaluation results</figcaption></figure>
+
+WidowX와 Google Robot에서 추가 FT없이(out-of-the-box) 29개 Task를 평가한 결과,7B 규모의 OpenVLA는 **55B 규모의 RT-2-X보다 16.5%p 높은 전체 성공률**을 기록하였다.
+
+![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.33.55.png)
+
+또한, Franka-Tabletop에서 OpenVLA 변형 모델에 LoRA를 적용한 결과, **전체 parameter의 약 1.4%만을 학습하고도 Full-FT와 유사한 성공률**을 얻었다.
+
 ***
 
 ### **1. Problem setup**
