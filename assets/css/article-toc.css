@@ -1,4 +1,19 @@
 /* Article navigation is independent of the theme's h2/h3-only TOC. */
+/* Only sidebar posts load this stylesheet. Give their two columns more room
+   on desktop, keeping the article and navigation on the same grid. */
+@media screen and (min-width: 992px) {
+  .container[role="main"],
+  .navbar > .container,
+  footer > .container {
+    max-width: clamp(930px, 92%, 1200px);
+  }
+
+  .article-content-without-toc .post {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+}
+
 .article-toc-sidebar,
 .article-toc-mobile {
   color: var(--global-text-color);
