@@ -486,7 +486,7 @@ $$
 \hat{a}_{t,j}=q_{01,j}+\frac{z_{t,j}+1}{2}\left(q_{99,j}-q_{01,j}\right)
 $$
 
-여기서 $z_{t,j}$는 해당 구간의 중앙값이고, $q_{01,j}$와 $q_{99,j}$는 각각 해당 데이터셋에서 $j$번째 action 성분의 1백분위수와 99백분위수이다.
+여기서 $z_{t,j}$**는 해당 구간의 중앙값**이고, $q_{01,j}$와 $q_{99,j}$는 각각 해당 데이터셋에서 $j$번째 action 성분의 1백분위수와 99백분위수이다.
 
 예를 들어, BridgeData V2에서 x축 방향 이동량의 두 통계값은 각각 약 $-0.028727$과 $0.028310$이다. 따라서 앞서 구한 $-0.219608$을 역정규화하면 약 $-0.006472$가 된다.
 
@@ -522,7 +522,7 @@ $$
 
 이번에는 파란색 컵과 분홍색 컵을 함께 두고, 로봇과 물체의 초기 위치는 그대로 둔 채 instruction만 바꿔 보자. ‘파란색 컵을 접시 위에 올려라’라고 했을 때와 ‘분홍색 컵을 접시 위에 올려라’라고 했을 때, 로봇이 집으러 가는 컵도 달라져야 할 것이다.
 
-실제로 저자들은 이와 같은 방법으로 OpenVLA가 instruction에 따라 조작할 물체를 선택하는지 평가하였다.
+실제로 저자들은 이와 같은 방법으로 **OpenVLA가 instruction에 따라 조작할 물체를 선택하는지 평가**하였다.
 
 1절에서 제기한 첫 번째 문제는 기존 VLA에 대한 접근성이 제한되어 있다는 것이었다. 저자들은 OpenVLA의 가중치와 학습 코드, 데이터 구성, FT 및 추론에 필요한 도구를 공개하였다. 외부 연구자도 공개된 checkpoint를 출발점으로 동일한 코드를 수정하며 실험할 수 있게 된 것이다. 
 
@@ -536,9 +536,19 @@ $$
 
 3.1절에서 OpenVLA는 여러 로봇의 demonstration을 모은 OpenX dataset으로 학습하였다고 했다. 저자들은 이 중 학습 데이터에 포함된 두 종류의 로봇인 BridgeData V2의 WidowX와 Google robot에서, 평가할 task에 대한 추가 FT 없이 모델을 실행하였다.
 
-논문에서는 이를 out-of-the-box 평가라고 한다. 여기서 확인하려는 것은 **학습 과정에서 접했던 로봇을 사용하더라도, 장면이나 요구하는 행동이 달라졌을 때 policy가 얼마나 잘 대응하는가**이다. 처음 보는 로봇에 연결해도 그대로 동작하는지는 이 실험만으로 알 수 없다.
+**WidowX**와 **Google robot**은 실제 로봇 하드웨어의 이름이다. WidowX는 BridgeData V2의 데이터 수집에 사용된 6DoF 로봇 팔이며, Google Robot은 RT-1, RT-2 연구에서 사용딘 mobile manipulator 이다.
 
-예를 들어, BridgeData V2의 특정 싱크대 환경에서 수집한 시연들은 그리퍼가 조작할 물체의 바로 위에 있는 상태에서 시작한다. 그런데 평가에서는 17개 task 중 16개에서 그리퍼의 출발 위치를 한 곳으로 고정하였다. 같은 ‘가지를 냄비에 넣어라’라는 task라도, **이제 로봇은 가지가 어디 있는지 파악하고 그 위까지 이동한 뒤 집어야 한다.**
+**BridgeData V2**는, WidowX 로봇팔을 이용하여, 다양한 환경과 task 에서 수집한 로봇 행동 dataset이다. 
+
+마찬가지로 Google Robot 을 이용해 수집한 dataset으로는 Fractal 이 있다.
+
+3.1절에서 살펴본 OpenVLA의 training dataset mixture를 다시 보면, Bridge와 Fractal이 각각 13.3%, 12.7%의 비중으로 포함되어 있다. 즉 OpenVLA는 학습 과정에서 이미 두 종류의 로봇(WidowX, Google Robot)으로 수집한 demonstration 을 접했다. 
+
+저자들은 **이렇게 학습한 OpenVLA를 실제 WidowX와 Google Robot에 연결하여, 평가할 task에 대한 추가 FT 없이 모델을 평가**한다.
+
+논문에서는 이를 **out-of-the-box** 평가라고 한다. 여기서 확인하려는 것은 **학습 과정에서 접했던 로봇을 사용하더라도, 장면이나 요구하는 행동이 달라졌을 때 policy가 얼마나 잘 대응하는가(Generalization 이 얼마나 잘 되는가)**이다. 처음 보는 로봇에 연결해도 그대로 동작하는지는 이 실험만으로 알 수 없다.
+
+예를 들어, BridgeData V2의 특정 싱크대 환경에서 수집한 시연들은 그리퍼가 조작할 물체의 바로 위에 있는 상태에서 시작한다. 그런데 평가에서는 **17개 task 중 16개에서 그리퍼의 출발 위치를 한 곳으로 고정**하였다. 같은 ‘가지를 냄비에 넣어라’라는 task라도, **이제 로봇은 가지가 어디 있는지 파악하고 그 위까지 이동한 뒤 집어야 한다.**
 
  원 논문의 Fig. 7(OpenVLA evaluation setup)과 Fig. 8(원본 Bridgedata V2)을 비교하면 이 차이를 볼 수 있다.
 
@@ -567,9 +577,13 @@ $$
 
 원 논문의 Fig. 3, 4와 부록 B의 Table 4, 6을 정리한 결과이다. OpenVLA와 RT-2-X의 차이는 WidowX에서 20.0%p, Google robot에서 6.7%p이다. 그렇다면 **초록에서 이야기한 16.5%p는 어디에서 나온 값일까?**<figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.14.03.png" alt=""><figcaption>(fig.3) BridgeData V2 WidowX robot evaluation tasks and results.</figcaption></figure>
 
-<figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.15.34.png" alt=""><figcaption></figcaption></figure>
+<figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.15.34.png" alt=""><figcaption>(fig.4) Google Robot evaluation results</figcaption></figure>
 
-부록에서 task별 점수를 합산해 보면 OpenVLA는 WidowX에서 120점, Google robot에서 51점을 얻었다. RT-2-X는 각각 86점, 47점을 얻었다. 두 로봇에서 얻을 수 있는 총 230점을 기준으로 차이를 계산하면 다음과 같다.
+<figure class="notes-figure-left" style="width: 45%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.29.55.png" alt=""><figcaption>(Table 4). Detailed BridgeData V2 WidowX evaluation tasks</figcaption></figure>
+
+<figure class="notes-figure-right" style="width: 55%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.30.33.png" alt=""><figcaption>(Table 6). Detailed google robot evaluation results</figcaption></figure>
+
+부록에서 task별 점수를 합산해 보면 **OpenVLA는 WidowX에서 120점, Google robot에서 51점을 얻었다. RT-2-X는 각각 86점, 47점**을 얻었다. 두 로봇에서 얻을 수 있는 총 230점을 기준으로 차이를 계산하면 다음과 같다.
 
 $$
 \frac{(120+51)-(86+47)}{170+60}\times 100 \simeq 16.5
