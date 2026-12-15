@@ -1,7 +1,7 @@
 ---
 title: OpenVLA
 slug: openvla-review
-description: OpenVLA 는 Open-source VLM 기반, 970K real-world robot demonstration data인 Open-X embodiment로 학습된 generalist robot manipulation policy이며, 다양한 robot embodiment, task 에, Data, parameter-efficient 하게 Adapt 시킬 수 있으며, generalist manipulation 에서 기존 closed/open-source model과 비교해, 강력한 성능을 보여 준다.
+description: OpenVLA는 open-source VLM을 기반으로 Open X-Embodiment의 실제 로봇 시연 97만 건으로 학습한 generalist robot manipulation policy이다. 데이터와 parameter를 효율적으로 활용하여 다양한 robot embodiment와 task에 적응시킬 수 있으며, generalist manipulation에서 기존 closed/open-source model과 비교해 강력한 성능을 보여 준다.
 date: 2026-12-10
 tags:
   - vla
@@ -23,31 +23,33 @@ CoRL 2024 poster session
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.22.32.png)
 
-OpenVLA는 pre-trained prismatic VLM을 Open-X-Embodiment의 실제 robot demonstration 970k건의 data로 FT한 open-source 7B VLA 이다. 
+OpenVLA는 사전학습된 Prismatic VLM을 Open X-Embodiment의 실제 로봇 시연 97만 건으로 FT한 **오픈소스 7B VLA**이다.
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.30.52.png)
 
-핵심은, Robot의 action prediction 문제를 **next-token prediction**으로 해결했다는 점이다. 
+핵심은 **로봇의 행동 예측을 next-token prediction으로 풀었다는 점**이다. 한 시점의 7D action을 각 성분당 하나씩, 총 7개의 action token으로 표현한다.
 
-**한 시점의 7D robot action 을 7개의 action token 으로 표현**한다. 
-
-현재 image와 자연어 instruction 이 주어지면, 이 7개의 token 을 하나씩 autoregressive 하게 예측하고, 이를 다시 robot 이 수행할 수 있는 실제 행동인 7D robot action 으로 변환한다.
+현재 image와 자연어 instruction이 주어지면, OpenVLA는 7개의 token을 하나씩 autoregressive하게 예측한다. 이렇게 생성한 7개의 token을 다시 행동값으로 변환하면 **로봇이 지금 수행할 하나의 action**을 얻을 수 있다.
 
 <figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.27.52.png" alt=""><figcaption>(left) WidowX evaluation results</figcaption></figure>
 
-<figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.28.14.png" alt=""><figcaption>(right) Google robot evaluation results</figcaption></figure>
+<figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.28.14.png" alt=""><figcaption>(right) Google Robot evaluation results</figcaption></figure>
 
-WidowX와 Google Robot에서 추가 FT없이(out-of-the-box) 29개 Task를 평가한 결과,7B 규모의 OpenVLA는 **55B 규모의 RT-2-X보다 16.5%p 높은 전체 성공률**을 기록하였다.
+WidowX와 Google Robot에서 추가 FT 없이(out-of-the-box) 29개 task를 평가한 결과, 7B 규모의 OpenVLA는 55B 규모의 RT-2-X보다 **전체 성공률이 16.5%p 높았다.**
+
+그러면 어떤 변화에 특히 잘 대응하였을까? WidowX에서는 배경이나 방해 물체가 달라지거나, 조작할 물체의 크기와 모양이 달라졌을 때 **OpenVLA가 RT-2-X보다 높은 일반화 성능을 보였다.** 반면 Google Robot에서 처음 보는 물체나 지시 등이 주어진 OOD 평가에서는 두 모델의 성공률이 같았다.
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.33.55.png)
 
-또한, Franka-Tabletop에서 vision encoder를 DinoV2 + SigLIP 에서, SigLIP 단일로 사용하는 OpenVLA 변형 모델에 **LoRA**를 적용한 결과, **전체 parameter의 약 1.4%만을 학습하고도 Full-FT와 유사한 성공률**을 얻었다.
+Franka-Tabletop의 두 task에서는 최종 모델의 DINOv2와 SigLIP 중 **SigLIP만을 vision encoder로 사용한 OpenVLA 변형 모델**을 평가하였다. 이 실험에서 **LoRA(rank 32)**를 적용한 경우, **Full-FT 대비 약 1.4%의 parameter만 학습하고도 비슷한 평균 성공률**을 얻었다.
+
+그러면 실제로 어느 정도의 GPU가 필요할까? 학습에 필요한 GPU 메모리가 163.3 GB에서 59.7 GB로 줄어, **A100 한 장으로도 새로운 task에 맞춰 모델을 FT할 수 있었다.**
 
 ***
 
 ### **1. Problem setup**
 
-#### 1.1 Problem #1
+#### 1.1 기존 VLA 모델의 제한적인 접근성
 
 이 논문이 발표될 당시, 기존 주요 VLA 모델들은 대부분 비공개이거나 접근성이 제한되어 있었다. 따라서 외부 연구자가 모델 가중치를 확보하거나, 모델 아키텍처·학습 절차·데이터 구성의 세부 사항을 확인하고 활용하기 어려웠다.
 
@@ -66,7 +68,7 @@ OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문
 
 다만, OpenVLA는 기존 pretrained model을 기반으로 만들어진 모델이며, **그 위에서 OpenVLA를 학습하고 활용하는 데 필요한 자료를 공개한다.**
 
-#### **1.2 Problem #2**
+#### **1.2 새로운 로봇 환경에서의 학습 및 배포 비용**
 
 사전학습된 VLA를 새로운 로봇, 환경, 작업에 적용할 때에는 추가적인 adapt가 필요할 수 있다. 이러한 경우, 목표 환경의 로봇 시연 데이터를 이용해 모델을 FT(Fine-Tuning)하고, 실제 하드웨어(로봇)에서 실행할 수 있도록 준비해야 한다.
 
@@ -80,7 +82,7 @@ OpenVLA가 해결하고자 하는 상황은, **추가 적응이 필요한 상황
 
 모델이 공개되어 있어도, 자신의 로봇과 작업에 적용하는 데 필요한 데이터·계산 자원·실행 환경의 요구사항이 높으면 실제로 활용하기 어려울 수 있다.
 
-예를 들어 FT에 많은 demonstration data나 GPU 메모리가 필요하면, 제한된 computing resource를 가진 연구자는  모델을 목표 환경에 adapt시키기 어렵다. FT에 성공하더라도 추론에 필요한 메모리나 실행 속도가 사용 가능한 하드웨어의 조건과 맞지 않으면 실제 로봇 제어에 활용하기 어려울 수 있다.
+예를 들어 FT에 많은 demonstration data나 GPU 메모리가 필요하면, 제한된 computing resource를 가진 연구자는 모델을 목표 환경에 adapt시키기 어렵다. FT에 성공하더라도 추론에 필요한 메모리나 실행 속도가 사용 가능한 하드웨어의 조건과 맞지 않으면 실제 로봇 제어에 활용하기 어려울 수 있다.
 
 따라서 **모델에 접근할 수 있는가**와 **그 모델을 자신의 환경에서 감당할 수 있는 비용으로 학습하고 실행할 수 있는가**는 별개의 문제다. 공개된 VLA가 실제 연구와 로봇 응용에 활용되려면, 성능뿐 아니라 적응과 실행에 필요한 자원도 함께 검토해야 한다.
 
@@ -100,7 +102,7 @@ OpenVLA는 사전학습된 모델을 목표 환경의 demonstration data 로 FT�
 
 이를 통해 **“학습 자원의 부담을 줄이면서도 필요한 로봇 수행 성능을 유지할 수 있는가?”** 를 확인한다.
 
-OpenVLA에서, 비교한 FT방법 중 성능과 학습 메모리 요구량 사이에서 가장 좋은 절충안을 보인 방법은 **LoRA(rank=32)** 이며, full-FT 대비 업데이트해야 할 파라미터 수는 1.4% 수준이며, 계산 비용은 1/8 수준이며, 성능은 거의 동일한 수준을 유지한다.
+그런데 학습하는 parameter 수를 10분의 1로 줄이면, 학습에 필요한 GPU 메모리도 10분의 1로 줄어들까? 5.3절에서는 Full-FT와 LoRA를 비교하여 이 두 값이 실제로 얼마나 달라지는지 살펴본다.
 
 3. 메모리 효율적인 추론
 
@@ -122,7 +124,7 @@ OpenVLA에서, 비교한 FT방법 중 성능과 학습 메모리 요구량 사�
 
 이때 **로봇의 행동을 action token으로 표현**하여, 언어 모델의 next-token prediction을 행동 예측에도 활용한다.
 
-**OpenVLA에서는 로봇의 행동을** $[\Delta x, \Delta \theta, \Delta \mathrm{Grip}] \in R^7$**으로 나타낸다**. 여기서 $\Delta x$는 end-effector의 이동을 제어하는 3개 성분을, $\Delta \theta$는 회전을 제어하는 3개 성분을, $\Delta \mathrm{Grip}$은 그리퍼의 열림과 닫힘을 제어하는 1개 성분을 의미한다. 즉, 세 묶음으로 표현되어 있지만, 전체 행동 벡터는 총 7개의 성분으로 구성된다.
+이 글에서는 로봇의 행동을 $[\Delta x, \Delta \theta, g] \in \mathbb{R}^7$으로 나타낸다. 여기서 $\Delta x$는 end-effector의 이동을 제어하는 3개 성분을, $\Delta \theta$는 회전을 제어하는 3개 성분을, $g$는 그리퍼의 열림과 닫힘을 제어하는 1개 성분을 의미한다. 즉, 세 묶음으로 표현되어 있지만, **전체 행동 벡터는 총 7개의 성분으로 구성된다.**
 
 예를 들어, 시간 $t$에서의 행동 벡터를 $a_t$로 표기하면 다음과 같다.
 
@@ -131,14 +133,14 @@ a_t =
 \left[
 \underbrace{\Delta x_t}_{3},
 \underbrace{\Delta \theta_t}_{3},
-\underbrace{\Delta \mathrm{Grip}_t}_{1}
+\underbrace{g_t}_{1}
 \right]
 \in \mathbb{R}^{7}
 $$
 
 수식 아래의 숫자는 각 묶음에 포함된 성분의 개수를 나타낸다. 
 
-이동에 해당하는 $\Delta x_t$는 $x$, $y$, $z$ 방향의 세 성분으로 구성된다. 회전에 해당하는 $\Delta \theta_t$도 세 성분으로 구성되며, RPY표현을 사용하는 경우, 각각 roll, pitch, yaw에 대응한다. 마지막 $\Delta \mathrm{Grip}\_t$는 그리퍼를 열거나 닫도록 제어하는 값이다.
+이동에 해당하는 $\Delta x_t$는 $x$, $y$, $z$ 방향의 세 성분으로 구성된다. 회전에 해당하는 $\Delta \theta_t$도 세 성분으로 구성되며, RPY 표현을 사용하는 경우, 각각 roll, pitch, yaw에 대응한다. 마지막 $g_t$는 그리퍼를 열거나 닫도록 제어하는 값이다. 예를 들어, BridgeData V2의 시연을 전처리할 때에는 그리퍼를 여는 동작과 닫는 동작을 각각 1과 0으로 표현한다.
 
 즉, **하나의 행동 벡터에는 로봇의 손끝을 어떻게 이동시키고 회전시킬지, 그리고 그리퍼를 어떻게 제어할지가 담겨** 있다.
 
@@ -152,7 +154,7 @@ Tokenizer는 입력 텍스트를 token으로 나누고, vocabulary에 정의된 
 
 이후 모델의 embedding layer가 각 token ID에 대응하는 벡터를 가져와, 모델이 처리할 수 있는 representation을 만든다.
 
-Autoregressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 예측한 token별 확률분포를 바탕으로, 다음에 올 가장 그럴듯한 token을 선택한다. 선택한 token을 이후 예측의 condition에 포함하면서 이 과정을 반복한다.
+Autoregressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 다음 token의 확률 분포를 예측하고, 이 분포를 바탕으로 다음 token을 선택한다. 예를 들어, 4.2절에서 살펴볼 greedy decoding에서는 확률이 가장 높은 token을 선택한다. 선택한 token을 이후 예측의 condition에 포함하면서 이 과정을 반복한다.
 
 **OpenVLA는 이러한 next-token prediction을 로봇의 행동 예측에도 활용**한다. 
 
@@ -160,13 +162,11 @@ Autoregressive LLM은, 입력과 지금까지 생성한 token을 바탕으로 �
 
 즉, **action token은 로봇의 행동값을 언어 모델이 예측할 수 있는 이산적인 기호로 표현**한 것이다. OpenVLA의 7차원 행동 표현에서는 각 성분을 하나의 action token으로 나타내므로, 하나의 행동 벡터는 일곱 개의 action token으로 표현된다.
 
-OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. training data에는, **7D robot action의 각 성분의 실제 수치값이 나와 있는데, 각각의 데이터셋, gripper를 제외한 6개 성분에 대하여, 1% \~ 99%분위수의 값을 구하고, [-1, 1] 구간으로 정규화**한다. 만약 1% 분위수 미만, 99% 분위수를 초과하는 이상치 데이터의 경우는, 경계 값으로 clipping 한다.
+OpenVLA는 robot action을 7개의 성분으로 표현한다고 했다. 각 dataset에서 **gripper를 제외한 6개 성분별로 1백분위수와 99백분위수를 구하고, 이 두 값 사이의 구간을 [-1, 1]로 정규화**한다. 1백분위수보다 작거나 99백분위수보다 큰 값은 각각의 경계값으로 clipping한다.
 
-이후에, [-1, 1]을 256개 구간으로 나누고, Action tokenizer 가, normalized 7D robot action 을 받아, 몇 번째 구간에 해당하는지 구하고, 해당 구간의 token ID 를 반환한다.
+이후 action tokenizer가 각 성분의 값에 대응하는 token ID를 구한다.
 
-**Action token은, 이산화(256개)된 행동값의 특정 구간을 나타내며, 모든 행동 성분은 같은 action token ID 집합을 공유**한다.
-
-각 Action token 들은, 구간 정보를 나타내며, 7D robot action의 각각의 성분들은 Action token 을 서로 공유한다. 
+여기서 7개 성분은 **같은 action token ID 집합을 공유**한다. 그러면 같은 token ID가 첫 번째 위치에 나왔을 때와 두 번째 위치에 나왔을 때, 로봇이 이동할 거리도 같을까? 4.3절에서 각 성분의 값을 복원하면서 다시 살펴보자.
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2001.33.15.png)
 
@@ -176,30 +176,30 @@ OpenVLA는 robot action 을 7개의 성분으로 표현한다고 했다. trainin
 
 Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행동들의 수치값을, action token 으로 바꿔 주는 역할을 한다. 
 
-정규화된 7D robot action을 받아, [-1, 1]을 256개 구간으로 나눈 구간 중, 몇 번째 구간에 해당하는지 구한다. 
+원 논문에서는 각 성분의 값을 256개 구간으로 이산화한다고 설명한다. 공식 구현에서는 정규화한 성분값마다 1부터 256까지의 번호 중 하나를 부여한다.
 
-그 구간을 $k$ 라고 하면, **Llama tokenizer의 vocabulary의 총 개수 32000개 에서, 해당 구간을 뺀 값을 Action token ID 로 사용**하는 것이다.
+이 번호를 $k$라고 하면, **Llama tokenizer의 vocabulary 크기인 32000에서 $k$를 뺀 값**을 action token ID로 사용한다.
 
-$\text{action token ID} = 32000-k, \qquad k\in\\{1,\ldots,256\\}$
+$\text{action token ID} = 32000-k, \qquad k\in\lbrace 1,\ldots,256\rbrace$
 
 이렇게, action token에 별도의 token ID 를 부여하는 것이 아니라, Llama tokenizer vocabulary 의 마지막 256개 token 을 action token 으로 재사용하는 이유는 무엇인가? 
 
 $\rightarrow$ 첫째, 구현이 단순해지기 때문이다. 
 $\rightarrow$ 둘째, action token 을 위한 별도의 vocabulary 를 확장할 필요가 없어지고, 기존 LLM의 input embedding, LM head 를 활용하여, 로봇 행동을 next-token prediction 으로 학습할 수 있기 때문이다.
 
-##### **2. Vision Encoder (DinoV2 + SigLIP)**
+##### **2. Vision Encoder (DINOv2 + SigLIP)**
 
 **OpenVLA image input** $\rightarrow$ **image representation**
 
-OpenVLA는 현재 이미지를 입력으로 받는다. **input image 에서 representation 을 뽑기 위해서, DinoV2와 SigLIP을 결합하여 사용**한다. 이는 OpenVLA의 VLM backbone 인 Prismatic VLM의 구조를 그대로 가져 온 것이다.
+OpenVLA는 현재 이미지를 입력으로 받는다. **input image 에서 representation 을 뽑기 위해서, DINOv2와 SigLIP을 결합하여 사용**한다. 이는 OpenVLA의 VLM backbone 인 Prismatic VLM의 구조를 그대로 가져 온 것이다.
 
-input image는, DinoV2, SigLIP image encoder 를 각각 통과해, image representation 을 뽑고, channel-wise 하게 concat 한다. 그리고 MLP projector로, image representation 들을 LLM embedding space 에 mapping 해 준다.
+input image는, DINOv2, SigLIP image encoder 를 각각 통과해, image representation 을 뽑고, channel-wise 하게 concat 한다. 그리고 MLP projector로, image representation 들을 LLM embedding space 에 mapping 해 준다.
 
 왜 dual image encoder 구조를 채택하는가? 
 
-$\rightarrow$ DinoV2, SigLIP은 서로 다른 방법으로 학습되었다. 
+$\rightarrow$ DINOv2, SigLIP은 서로 다른 방법으로 학습되었다. 
 
-DinoV2는 image 자체를 이용하는 Self-supervised 방법으로 학습해, text label 없이도 image의 구조와 patch-level 시각 정보를 표현하도록 학습하며, 공간적 구조를 잘 포착하는 경향이 있다.
+DINOv2는 image 자체를 이용하는 Self-supervised 방법으로 학습해, text label 없이도 image의 구조와 patch-level 시각 정보를 표현하도록 학습하며, 공간적 구조를 잘 포착하는 경향이 있다.
 
 SigLIP은 image, text pair의 대응 관계를 pairwise sigmoid loss로 학습해, language representation 과 연결되는 image representation 및 그 representation 을 추출하는 방법을 학습한다.
 
@@ -217,17 +217,17 @@ $\rightarrow$ image representation 을, LLM input embedding 으로 만들어, LL
 
 ##### **4. Llama tokenizer**
 
-i**nput 자연어 instruction** $\rightarrow$ **token ID**
+**input 자연어 instruction** $\rightarrow$ **token ID**
 
 OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. backbone VLM의 LLM 인 Llama의 tokenizer는, **OpenVLA input 자연어 instruction을 Llama tokenizer 의 vocabulary 를 참조해, token ID로 변환**한다.
 
 ##### **5. backbone LLM (Llama 2 7B)**
 
-**image emebdding, text embedding** $\rightarrow$ **Next token ID**
+**image embedding, text embedding** $\rightarrow$ **Next token ID**
 
-**backbone LLM**인 Llama 2 7B은, dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embeddig과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding 을 입력으로 받아,** LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, 이 logit들을 기반(Softmax 를 취해 Token별 확률분포로 변환)으로, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
+**backbone LLM**인 Llama 2 7B는 dual vision encoder $\rightarrow$ MLP layer 를 통과해 나온 **image embedding과**, Llama tokenizer $\rightarrow$ embedding matrix 를 통과해 나온 **text embedding을 입력으로 받아**, LLM의 마지막 Layer의 출력 hidden vector 를 LM head 에 넣어 Vocabulary token logit 을 출력하고, 이 logit들을 기반(Softmax 를 취해 Token별 확률분포로 변환)으로, **다음에 올 token 을 Autoregressive 하게 예측**한다. 
 
-**로봇의 다음 행동을 한 번 예측할 때, 생성되는 action token의 개수는 7이다**.(code level 에서 생성 token 최대 수를 7로 제한)
+**로봇의 다음 행동을 한 번 예측할 때, 생성되는 action token의 개수는 7이다.** (공식 코드에서는 생성할 token의 최대 개수를 7로 제한한다.)
 
 7개 action token 각각은, 7D robot action의 각 성분과 일대일 대응된다.
 
@@ -243,7 +243,7 @@ OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. back
 
 그러면, 한 번의 7D Robot action vector가 출력으로 나오게 된다.
 
-### 3. Training setup
+### 3. Training
 
 이 절에서는 OpenVLA의 학습 과정에서, 어떤 dataset 을 사용하는지, training objective 는 무엇인지, 실제 학습 시 어떤 setup을 사용했는지를 알아본다.
 
@@ -251,28 +251,28 @@ OpenVLA 는 입력으로 현재 image, 자연어 instruction 을 받는다. back
 
 OpenVLA는, 다양한 robot setup에서도 별도의 adaptation 없이 잘 동작하며, 새로운 robot setup 에서도 효율적인 FT를 통해서 잘 adapt 할 수 있어야 한다. 
 
-이를 위해서, OpenVLA 는 Open-X-Embodiment(OpenX) 라는 dataset 을 사용한다. 
+이를 위해 OpenVLA는 Open X-Embodiment(OpenX)라는 dataset을 사용한다.
 
-**OpenX는, 여러 출처의 robot dataset을 공통된 저장 형식으로 모은 data 모음**이며, 각 dataset 에는, 다양한 task 를 수행한 demonstration trajectory 가 포함되어 있다. task의 정의와 분류 방식은 각 dataset 마다 다르지만, **OpenVLA는 demonstration 에 연결된 자연어 instrruction을 작업 조건으로 활용**한다. 
+**OpenX는, 여러 출처의 robot dataset을 공통된 저장 형식으로 모은 data 모음**이며, 각 dataset 에는, 다양한 task 를 수행한 demonstration trajectory 가 포함되어 있다. task의 정의와 분류 방식은 각 dataset 마다 다르지만, **OpenVLA는 demonstration 에 연결된 자연어 instruction을 작업 조건으로 활용**한다. 
 
-모델은 현재 이미지 관측과 instruction 을 입력받아, 해당 task 를 수행하는 demonstration trajectory 를 action token으로 예측하도록 학습된다. 
+하나의 demonstration trajectory에는 여러 시점의 관찰과 행동이 기록되어 있다. OpenVLA는 각 시점의 image와 instruction을 입력받아, **그 시점에 기록된 하나의 action을 7개의 action token으로 예측**하도록 학습된다.
 
 **OpenX를 OpenVLA training dataset 으로 구성할 때에는, 다양한 robot embodiment , scene, task 를 최대한 잘 포착**할 수 있도록 한다. 
 
 OpenVLA 에서는 다음 기준에 따라서 **OpenX dataset을 정제해, 970K robot demonstration episode** 를 모은다.
 
 1. Training data는 일관된 입출력 형식을 가질 것
-$\rightarrow$ 1. maniplation data 일 것
+$\rightarrow$ 1. manipulation data일 것
 $\rightarrow$ 2. 작업 장면을 외부에서 관찰하는 최소 1개 이상의 3인칭 카메라가 존재할 것
 $\rightarrow$ 3. single arm의 end-effector 를 기준으로 제어하는 dataset일 것.
 2. 최종 training data mixture 는 embodiment, scene, task 전반에 걸쳐, 균형잡힌 혼합 비율을 가져야 할 것
-$\rightarrow$ Octo training dataset의 비율을 활용하여, heuristic 한 비율로 데이터를 혼합한다. 자세한 혼합 비율은 하단 Table 2 에 나와 있다. 
+$\rightarrow$ Octo의 training data mixture를 참고하여 각 dataset을 어느 비율로 sampling할지 정하였다. 아래는 **학습 후반에 DROID를 제외하기 전의 혼합 비율**이다. 원 논문 부록 A의 Table 3에 해당한다.
 
-<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2013.16.31.png" alt=""><figcaption>Table 2. OpenVLA training dataset mixture proportion(OpenX)</figcaption></figure>
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-11%2013.16.31.png" alt=""><figcaption>Table 3. OpenVLA training data mixture (OpenX)</figcaption></figure>
 
 **OpenVLA 는 이렇게 OpenX dataset을, 상기한 필터링 기준, 혼합 비율을 적용해, 970K demonstration episode 를 구성하며, dataset 혼합 비율을 따라 sampling** 한다. 
 
-다만 data 혼합 비율은 전체 training procedure에서 고정되어 있지는 않았는데, 저자들이 새롭게 추가한, DROID dataset(10%)의 action token prediction accuracy가 학습 내내 낮게 유지되는 경향이 있어, DROID dataset의 다양성을 충분히 학습하려면, 더 큰 모델이나, 너 높은 혼합 비중이 필요하다고 설명하였다. 
+다만 data 혼합 비율은 전체 training procedure에서 고정되어 있지는 않았는데, 저자들이 새롭게 추가한, DROID dataset(10%)의 action token prediction accuracy가 학습 내내 낮게 유지되는 경향이 있어, DROID dataset의 다양성을 충분히 학습하려면, 더 큰 모델이나, 더 높은 혼합 비중이 필요하다고 설명하였다. 
 
 최종 모델의 품질을 고려하여, 마지막 1/3 의 학습에선 DROID dataset을 제외하고, 10%의 비율은 나머지 dataset들에 분배하였다. 
 
@@ -282,7 +282,7 @@ $\rightarrow$ Octo training dataset의 비율을 활용하여, heuristic 한 비
 
 **OpenVLA는 연속적인 action을 정답 action token 으로 변환하고, teacher forcing을 적용한 next-token prediction과 CE loss 를 이용해 모델을 FT**한다.
 
-이 절에서는 prismatic VLM을 이용해, OpenVLA 를 학습하는 Full-FT 과정을 설명한다.
+이 절에서는 Prismatic VLM을 이용해, OpenVLA 를 학습하는 Full-FT 과정을 설명한다.
 
 ###### 3.2.1 Demonstration data $\rightarrow$ 정답 action token
 
@@ -302,7 +302,7 @@ $$
 \mathbf{y}_{t} = \left(y_{t,1}, y_{t,2}, \ldots, y_{t,7}\right)
 $$
 
-여기서 t는 demonstration의 시간 index 이고, 두번째 아래첨자는 해당 시점의 action 을 구성하는 7개 token 중에서 몇 번째 token 인지를 나타낸다. 
+여기서 $t$는 demonstration의 시간 index이고, 두 번째 아래첨자는 해당 시점의 action을 구성하는 7개 token 중에서 몇 번째 token인지를 나타낸다.
 
 $\mathbf{y}_{t}$의 각 항 $y_{t,j}$ 는 action vector의 각 성분에 해당하는 **정답 token ID**이다. 
 
@@ -317,7 +317,7 @@ $$
 
 이때, **training 시에는, 이전 token 들에, 모델의 예측값 대신 정답 action token 을 사용하며, 이를 teacher forcing** 이라고 한다.
 
-추가로, next-token prediction의 위치 정렬(shifted right)과, casual mask 를 적용하여, 자신보다 미래의 action token은 참조할 수 없도록 한다. 
+추가로, next-token prediction에 맞게 이전 위치의 출력으로 다음 token을 예측하도록 입력과 정답을 한 칸씩 옮겨 맞추고(shifted right), causal mask를 적용한다. 따라서 각 위치에서는 지금 예측할 정답 token과 그 이후의 token을 참조할 수 없다.
 
 또한, **이전 token 으로 사용할 정답 token들이 모두 주어져 있기 때문에, 여러 위치에서의 next-token prediction을 한 번의 forward pass 에서 병렬로 계산**할 수 있다.
 
@@ -336,7 +336,7 @@ $$
 이때, $p_{\Theta}$는 **OpenVLA가 다음 action token에 부여하는 확률**이다.
 
 $$
-p_{\theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
+p_{\Theta}\left(y_{t,j} \mid I_t, \ell, y_{t,<j}\right)
 $$
 
 따라서 **모델은 image, instruction, 그리고 이전의 정답 action token 들이 주어진 상태로, 바로 다음 action token으로 정답 action token 을 예측할 확률이 높아지도록 parameter** $\Theta$ **를 학습**시킨다.
@@ -370,7 +370,7 @@ $$
 
 OpenVLA는 **이미 image와 text를 함께 처리하도록 학습된 Prismatic-7B VLM**을 출발점으로 사용한다.
 
-구체적으로, vision encoder를 구성하는 Dinov2와 SigLIP은 각각의 pretrained weight로 초기화한다. 그리고 Prismatic VLM의 checkpoint에서 MLP projector와 Llama 2 7B의 가중치를 불러온다. 이때 checkpoint에 vision encoder의 가중치도 포함되어 있으면 해당 가중치를 불러와 사용한다.
+구체적으로, vision encoder를 구성하는 DINOv2와 SigLIP은 각각의 pretrained weight로 초기화한다. 그리고 Prismatic VLM의 checkpoint에서 MLP projector와 Llama 2 7B의 가중치를 불러온다. 이때 checkpoint에 vision encoder의 가중치도 포함되어 있으면 해당 가중치를 불러와 사용한다.
 
 **그러면 로봇의 action을 예측하기 위해 output layer는 새로 초기화**해야 할까?
 
@@ -378,7 +378,7 @@ OpenVLA는 **이미 image와 text를 함께 처리하도록 학습된 Prismatic-
 
 ###### 3.3.2 학습 대상 모듈
 
-OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT**한다. 이때 학습되는 모듈은 2절의 구성 요소 중 **② Vision encoder(Dinov2, SigLIP), ③ MLP projector, ⑤ Backbone LLM(Llama 2 7B)이다**.
+OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT**한다. 이때 학습되는 모듈은 2절의 구성 요소 중 **② Vision encoder(DINOv2, SigLIP), ③ MLP projector, ⑤ Backbone LLM(Llama 2 7B)이다**.
 
 여기서 한 가지 궁금한 점이 있다. 3.2.3절에서 image token에 해당하는 위치는 CE loss 계산에서 제외한다고 했다. 그런데 vision encoder는 어떻게 학습되는 것일까?
 
@@ -422,8 +422,6 @@ OpenVLA는 3.1절에서 구성한 OpenX dataset으로 Prismatic VLM을 **Full-FT
 
 저자들은 **training data에 대한 action token prediction accuracy가 95%를 넘어설 때까지** 실제 로봇의 task 수행 성능도 계속 향상되었다고 보고했다. 여기서 95%는 학습 중 정답 action token을 맞힌 비율을 의미한다. 
 
-학습 시에는 앞선 정답 action token을 알고 있으므로 teacher forcing을 적용할 수 있었다. 그렇다면 **정답 action token이 주어지지 않는 inference 시에는 7개의 action token을 어떻게 생성하고, 이를 실제 로봇의 행동으로 변환할까?** 다음 절에서 알아본다.
-
 그러면 여기서 말하는 **action token prediction accuracy는 어떻게 측정할까?**
 
 3.2.3절에서는 각 위치에서 정답 token ID에 부여한 확률을 이용하여 CE loss를 계산하였다. 반면, accuracy를 측정할 때는 **vocabulary 전체에서 logit이 가장 큰 token ID가 정답 token ID와 일치하는지**를 확인한다.
@@ -445,6 +443,8 @@ $\hat{y}^{\mathrm{TF}}_{b,j}$는 teacher forcing을 적용했을 때 해당 위�
 예를 들어, 20개의 sample에 포함된 140개의 action token 중 133개를 맞히면 accuracy는 95%이다. 만약 틀린 7개의 token이 서로 다른 7개의 sample에서 하나씩 나왔다면, 7개 성분을 모두 맞힌 sample은 20개 중 13개로 65%에 해당한다.
 
 즉, **어떤 단위로 정답을 세느냐에 따라 같은 예측 결과로도 정확도가 달라진다.** 실제 로봇이 ‘컵을 집어라’와 같은 instruction을 얼마나 잘 수행하는지는 로봇이 직접 task를 수행한 결과를 통해 별도로 평가한다.
+
+학습 중에는 두 번째 action token을 예측할 때 첫 번째 정답 action token을 입력으로 줄 수 있었다. 그렇다면 **정답 action token이 주어지지 않는 inference 시에는 무엇을 보고 두 번째 token을 예측할까?** 다음 절에서는 7개의 action token을 어떻게 생성하고, 이를 실제 로봇의 행동으로 변환하는지 살펴보자.
 
 ### 4. Inference
 
@@ -507,15 +507,21 @@ $$
 
 예를 들어, 첫 번째 token ID인 31900을 32000에서 빼면 100이다. 이를 0부터 시작하는 index로 바꾸면 99이다. 해당 구간의 양 끝값은 약 $-0.223529$와 $-0.215686$이므로, 중앙값은 약 $-0.219608$이다.
 
-그런데 이 값은 아직 정규화된 값이다. 이를 원래 action의 scale로 변환하기 위해 **학습 시 정규화에 사용했던 데이터셋별, 성분별 통계값을 이용하여 역정규화**한다.
+여기서 원 논문과 공식 구현을 구분해 보자. 원 논문에서는 각 성분을 256개 구간으로 나눈다고 설명한다. 그런데 공식 구현에서는 양 끝값을 포함해 256개의 경계값을 만들고, 이웃한 두 경계값의 중앙값을 구한다. 그러면 중앙값은 몇 개일까?
+
+**action token ID는 256개이지만, 서로 다른 중앙값은 255개이다.** 마지막 번호에 해당하는 index가 범위를 벗어나면 마지막 구간의 index로 맞춰 준다. 따라서 31745와 31744는 모두 마지막 구간의 중앙값인 약 $0.996078$로 복원된다.
+
+그런데 앞서 31900에서 구한 $-0.219608$은 아직 정규화된 값이다. 이를 원래 action의 scale로 변환하기 위해 **학습 시 정규화에 사용했던 데이터셋별, 성분별 통계값을 이용하여 역정규화**한다.
 
 $$
 \hat{a}_{t,j}=q_{01,j}+\frac{z_{t,j}+1}{2}\left(q_{99,j}-q_{01,j}\right)
 $$
 
-여기서 $z_{t,j}$**는 해당 구간의 중앙값**이고, $q_{01,j}$와 $q_{99,j}$는 각각 해당 데이터셋에서 $j$번째 action 성분의 1백분위수와 99백분위수이다.
+여기서 $z_{t,j}$는 **해당 구간의 중앙값**이고, $q_{01,j}$와 $q_{99,j}$는 각각 해당 데이터셋에서 $j$번째 action 성분의 1백분위수와 99백분위수이다.
 
-예를 들어, BridgeData V2에서 x축 방향 이동량의 두 통계값은 각각 약 $-0.028727$과 $0.028310$이다. 따라서 앞서 구한 $-0.219608$을 역정규화하면 약 $-0.006472$가 된다.
+2절에서 같은 token ID가 서로 다른 위치에 나오면 이동 거리도 같을지 질문하였다. 예를 들어, 첫 번째와 두 번째 token ID가 모두 31900이라면 구간의 중앙값은 같다. 하지만 x축과 y축의 이동량을 복원할 때 사용하는 통계값이 서로 다르므로, **실제 이동량까지 같다고 할 수는 없다.**
+
+앞의 예시로 돌아가 보자. BridgeData V2에서 x축 방향 이동량의 두 통계값은 각각 약 $-0.028727$과 $0.028310$이다. 따라서 앞서 구한 $-0.219608$을 역정규화하면 약 $-0.006472$가 된다.
 
 7개 성분에 대해 predict_action()이 반환하는 값을 정리하면 다음과 같다. 이때 token ID는 설명을 위해 가정한 값이며, 역정규화에는 OpenVLA-7B에 저장된 BridgeData V2의 실제 통계값을 사용하였다.
 
@@ -561,15 +567,15 @@ $$
 
 ###### 5.1.1 무엇을 일반화해야 하는가?
 
-3.1절에서 OpenVLA는 여러 로봇의 demonstration을 모은 OpenX dataset으로 학습하였다고 했다. 저자들은 이 중 학습 데이터에 포함된 두 종류의 로봇인 BridgeData V2의 WidowX와 Google robot에서, 평가할 task에 대한 추가 FT 없이 모델을 실행하였다.
+3.1절에서 OpenVLA는 여러 로봇의 demonstration을 모은 OpenX dataset으로 학습하였다고 했다. 저자들은 이 중 학습 데이터에 포함된 두 종류의 로봇인 BridgeData V2의 WidowX와 Google Robot에서, 평가할 task에 대한 추가 FT 없이 모델을 실행하였다.
 
-**WidowX**와 **Google robot**은 실제 로봇 하드웨어의 이름이다. WidowX는 BridgeData V2의 데이터 수집에 사용된 6DoF 로봇 팔이며, Google Robot은 RT-1, RT-2 연구에서 사용딘 mobile manipulator 이다.
+**WidowX**와 **Google Robot**은 실제 로봇 하드웨어의 이름이다. WidowX는 BridgeData V2의 데이터 수집에 사용된 6DoF 로봇 팔이며, Google Robot은 RT-1, RT-2 연구에서 사용된 mobile manipulator이다.
 
 **BridgeData V2**는, WidowX 로봇팔을 이용하여, 다양한 환경과 task 에서 수집한 로봇 행동 dataset이다. 
 
 마찬가지로 Google Robot 을 이용해 수집한 dataset으로는 Fractal 이 있다.
 
-3.1절에서 살펴본 OpenVLA의 training dataset mixture를 다시 보면, Bridge와 Fractal이 각각 13.3%, 12.7%의 비중으로 포함되어 있다. 즉 OpenVLA는 학습 과정에서 이미 두 종류의 로봇(WidowX, Google Robot)으로 수집한 demonstration 을 접했다. 
+3.1절에서 살펴본 OpenVLA의 training dataset mixture를 다시 보면, DROID를 제외하기 전에는 BridgeData V2와 Fractal이 각각 13.3%, 12.7%의 비중으로 포함되어 있다. 즉, OpenVLA는 학습 과정에서 이미 두 종류의 로봇(WidowX, Google Robot)으로 수집한 demonstration을 접했다. 
 
 저자들은 **이렇게 학습한 OpenVLA를 실제 WidowX와 Google Robot에 연결하여, 평가할 task에 대한 추가 FT 없이 모델을 평가**한다.
 
@@ -577,7 +583,7 @@ $$
 
 예를 들어, BridgeData V2의 특정 싱크대 환경에서 수집한 시연들은 그리퍼가 조작할 물체의 바로 위에 있는 상태에서 시작한다. 그런데 평가에서는 **17개 task 중 16개에서 그리퍼의 출발 위치를 한 곳으로 고정**하였다. 같은 ‘가지를 냄비에 넣어라’라는 task라도, **이제 로봇은 가지가 어디 있는지 파악하고 그 위까지 이동한 뒤 집어야 한다.**
 
- 원 논문의 Fig. 7(OpenVLA evaluation setup)과 Fig. 8(원본 Bridgedata V2)을 비교하면 이 차이를 볼 수 있다.
+원 논문의 Fig. 7(OpenVLA evaluation setup)과 Fig. 8(원본 BridgeData V2)을 비교하면 이 차이를 볼 수 있다.
 
 <figure class="notes-figure-left" style="width: 43%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2003.04.53.png" alt=""><figcaption>fig.7 OpenVLA evaluation data 일부. gripper의 출발 위치를 고정한다.</figcaption></figure>
 
@@ -587,30 +593,34 @@ $$
 
 그렇다면 앞서 예로 든 두 컵의 경우에는 어떤 결과를 얻었을까?
 
-동일한 초기 배치 5개에서 파란색과 분홍색 컵을 각각 지시하여 총 10번 평가하였다. 지정한 컵을 접시 위에 놓으면 1점, 올바른 컵을 향해 움직였지만 task를 완수하지 못하면 0.5점이다. 이때 **OpenVLA는 10점 만점에 9.5점, RT-2-X는 8.5점**을 받았다.<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2001.52.56.png" alt=""><figcaption>Table 4. (Appendix B.1.1)</figcaption></figure>
+동일한 초기 배치 5개에서 파란색과 분홍색 컵을 각각 지시하여 총 10번 평가하였다. 지정한 컵을 접시 위에 놓으면 1점, 올바른 컵을 향해 움직였지만 task를 완수하지 못하면 0.5점이다. 이때 **OpenVLA는 10점 만점에 9.5점, RT-2-X는 8.5점**을 받았다.
+
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2001.52.56.png" alt=""><figcaption>Table 4 (Appendix B.1.3). 채점 기준은 Appendix B.1.1 참조.</figcaption></figure>
 
 따라서 이 실험에서는 목표 물체를 올바르게 선택했는지와, 실제로 그 물체를 집어 접시 위에 놓았는지가 모두 점수에 반영된다. 이하 논문의 success rate를 읽을 때도 일부 task에는 이처럼 부분 점수가 있다는 점에 유의하자.
 
 ###### 5.1.2 기존 generalist robot policy들과 비교하면 어떨까?
 
-비교 대상은 OpenX의 일부 데이터로 처음부터 학습한 RT-1-X와 Octo, 그리고 인터넷 데이터로 사전학습된 모델을 활용한 비공개 VLA인 RT-2-X이다. WidowX에서는 17개 task를 10회씩, Google robot에서는 12개 task를 5회씩 평가하였다.
+비교 대상은 OpenX의 일부 데이터로 처음부터 학습한 RT-1-X와 Octo, 그리고 인터넷 데이터로 사전학습된 모델을 활용한 비공개 VLA인 RT-2-X이다. WidowX에서는 17개 task를 10회씩, Google Robot에서는 12개 task를 5회씩 평가하였다.
 
-| Policy | \# Parameter | WidowX 170회 | Google robot 60회 |
+| Policy | \# Parameter | WidowX 170회 | Google Robot 60회 |
 | --- | --- | --- | --- |
 | RT-1-X | 35M | 18.5% | 33.3% |
 | Octo | 93M | 20.0% | 26.7% |
 | RT-2-X | 55B | 50.6% | 78.3% |
 | OpenVLA | 7B | 70.6% | 85.0% |
 
-원 논문의 Fig. 3, 4와 부록 B의 Table 4, 6을 정리한 결과이다. OpenVLA와 RT-2-X의 차이는 WidowX에서 20.0%p, Google robot에서 6.7%p이다. 그렇다면 **초록에서 이야기한 16.5%p는 어디에서 나온 값일까?**<figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.14.03.png" alt=""><figcaption>(fig.3) BridgeData V2 WidowX robot evaluation tasks and results.</figcaption></figure>
+원 논문의 Fig. 3, 4와 부록 B의 Table 4, 6을 정리한 결과이다. OpenVLA와 RT-2-X의 차이는 WidowX에서 20.0%p, Google Robot에서 6.7%p이다. 그렇다면 **초록에서 이야기한 16.5%p는 어디에서 나온 값일까?**
+
+<figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.14.03.png" alt=""><figcaption>(fig.3) BridgeData V2 WidowX robot evaluation tasks and results.</figcaption></figure>
 
 <figure class="notes-figure-right" style="width: 36%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2002.15.34.png" alt=""><figcaption>(fig.4) Google Robot evaluation results</figcaption></figure>
 
 <figure class="notes-figure-left" style="width: 45%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.29.55.png" alt=""><figcaption>(Table 4). Detailed BridgeData V2 WidowX evaluation tasks</figcaption></figure>
 
-<figure class="notes-figure-right" style="width: 55%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.30.33.png" alt=""><figcaption>(Table 6). Detailed google robot evaluation results</figcaption></figure>
+<figure class="notes-figure-right" style="width: 55%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.30.33.png" alt=""><figcaption>(Table 6). Detailed Google Robot evaluation results</figcaption></figure>
 
-부록에서 task별 점수를 합산해 보면 **OpenVLA는 WidowX에서 120점, Google robot에서 51점을 얻었다. RT-2-X는 각각 86점, 47점**을 얻었다. 두 로봇에서 얻을 수 있는 총 230점을 기준으로 차이를 계산하면 다음과 같다.
+부록에서 task별 점수를 합산해 보면 **OpenVLA는 WidowX에서 120점, Google Robot에서 51점을 얻었다. RT-2-X는 각각 86점, 47점**을 얻었다. 두 로봇에서 얻을 수 있는 총 230점을 기준으로 차이를 계산하면 다음과 같다.
 
 $$
 \frac{(120+51)-(86+47)}{170+60}\times 100 \simeq 16.5
@@ -632,9 +642,13 @@ $$
 
 반면 semantic generalization에서는 RT-2-X의 평균이 조금 더 높았다. 저자들은 **RT-2-X가 더 많은 인터넷 데이터로 사전학습되었고, 로봇 행동 데이터로 FT할 때도 인터넷 데이터를 함께 사용하여 기존 지식을 더 잘 유지했을 가능성을 제시**하였다. 두 모델은 데이터와 구조가 함께 달라지므로 인터넷 데이터를 함께 학습한 효과만을 따로 확인하려면 추가 실험이 필요하다.
 
-Google robot의 경우에는 학습 조건과 유사한 in-distribution(ID) task 5개에서 OpenVLA가 88%, RT-2-X가 72%를 기록했다. 반면 배경이나 물체, 지시 등이 달라진 out-of-distribution(OOD) task 7개에서는 **두 모델 모두 35회 중 29회 성공**하였다. 저자들도 Google robot에서는 두 VLA의 평균 성공률에 대한 오차 막대가 겹치는 점을 고려해 비슷한 성능을 보였다고 해석하였다.
+Google Robot의 경우에는 학습 조건과 유사한 in-distribution(ID) task 5개에서 OpenVLA가 88%, RT-2-X가 72%를 기록했다. 반면 배경이나 물체, 지시 등이 달라진 out-of-distribution(OOD) task 7개에서는 **두 모델 모두 35회 중 29회 성공**하였다. 저자들도 Google Robot에서는 두 VLA의 평균 성공률에 대한 오차 막대가 겹치는 점을 고려해 비슷한 성능을 보였다고 해석하였다.
 
-결국 29개 task를 합친 점수에서 OpenVLA가 앞선 이유를 이해하려면, 어떤 로봇에서 어떤 조건을 바꾸었는지까지 살펴봐야 한다. 특히 큰 차이가 났던 WidowX 결과는 5.5절에서 학습 데이터와 vision encoder를 바꾼 실험을 통해 다시 살펴본다.
+여기서 한 가지 더 생각해 보자. OpenVLA와 RT-2-X의 총점 차이 38점 중 34점은 WidowX에서, 나머지 4점은 Google Robot의 ID task에서 나왔다. WidowX에서 성공률 차이가 가장 컸던 항목은 physical generalization이었다. 그러면 **두 모델의 총점 차이에 가장 크게 기여한 항목도 physical generalization일까?**
+
+Physical generalization에서는 성공률 차이가 50.0%p였고, 30회 평가에서 15점 차이가 났다. Visual generalization에서는 성공률 차이가 35.0%p로 더 작았지만, 50회 평가한 결과 총점 차이는 오히려 17.5점으로 더 컸다.
+
+즉, **전체 38점 차이 중 32.5점(약 85.5%)이 WidowX의 두 항목에서 나왔다.** 그러면 OpenVLA가 특히 WidowX에서 높은 성능을 보인 이유는 무엇일까? 5.5절에서 학습 데이터와 vision encoder를 바꾼 실험을 통해 다시 살펴보자.
 
 ##### 5.2 새로운 robot setup과 task에 적은 수의 시연으로 adapt할 수 있는가?
 
@@ -788,7 +802,7 @@ Franka-Tabletop에서 당근을 그릇에 넣는 task와 지시한 물체를 접
 
 LoRA는 rank를 32에서 64로 늘리면 학습하는 parameter 수가 2배가 되지만, 두 설정의 평균 성공률은 68.2%로 같았다. 저자들은 이 결과를 바탕으로 **rank 32를 기본값으로 권장**하였다.
 
-그러면 LoRA(rank 32)를 적용하였을 때 Full FT와 비교하여 성공률은 얼마나 달라졌을까? LoRA를 적용하였을 때 학습한 parameter 수는 97.6M으로, 1절에서 언급한 것처럼 Full FT의 7,188.1M에 비해 약 1.4% 수준이다. 그런데 두 task에서의 평균 성공률은 Full FT가 69.7%, LoRA가 68.2%로, **두 방법의 차이는 1.5%p에 그쳤다.**
+그러면 LoRA(rank 32)를 적용하였을 때 Full FT와 비교하여 성공률은 얼마나 달라졌을까? LoRA를 적용하였을 때 학습한 parameter 수는 97.6M으로, Full FT의 7,188.1M에 비해 약 1.4% 수준이다. 그런데 두 task에서의 평균 성공률은 Full FT가 69.7%, LoRA가 68.2%로, **두 방법의 차이는 1.5%p에 그쳤다.**
 
 학습에 필요한 VRAM은 163.3 GB에서 59.7 GB로 줄어 Full FT의 약 36.6% 수준이다. 저자들은 **LoRA로 A100 한 장에서 10\~15시간 안에 FT할 수 있었고, 계산 자원 사용량이 약 1/8로 감소했다고 보고**하였다. 학습 parameter 수, GPU 메모리, 학습에 걸린 시간이 각각 같은 비율로 감소하는 것은 아니다.
 
@@ -820,7 +834,7 @@ Fig. 6에서 저자들은 **여러 GPU에서 8-bit 양자화 연산에 따른 �
 
 반면 **4-bit에서는 GPU 메모리에서 옮겨야 하는 데이터의 양이 더 줄어 이 비용을 상쇄할 수 있었다**고 보았다.
 
-<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2011.55.05.png" alt=""><figcaption>(Fig 6). OpenVLA inference speed for varios quantization precision and GPUs</figcaption></figure>
+<figure><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2011.55.05.png" alt=""><figcaption>(Fig. 6) OpenVLA inference speed for various quantization precisions and GPUs</figcaption></figure>
 
 이에 따라 저자들은 **8-bit에서 성공률이 하락한 주된 이유가 추론 속도 저하로 인해 학습 시와 실제 제어 시의 동작이 달라졌기 때문**이라는 가설을 세웠다.
 
@@ -908,7 +922,7 @@ BridgeData V2의 원본 시연에는 **첫 시점마다 모든 성분이 0인 ac
 
 ###### 5.5.5 나머지 설계 선택들은 어디까지 검증되었을까?
 
-3.1절에서 다룬 DROID의 경우 학습 중 action token prediction accuracy가 계속 낮았다. 저자들은 DROID의 다양성을 충분히 학습하려면 더 높은 혼합 비중이나 더 큰 모델이 필요할 수 있다고 보았다. 저자들은 최종 모델의 성능을 고려해 처음에 10%로 포함했던 DROID를 마지막 1/3의 학습에서 제외하고 그 비중을 나머지 데이터셋에 재분배하였다. 부록 A의 Table 3은 실제 사용한 혼합 비율을 보여 준다. DROID를 끝까지 유지한 경우와 비교한 최종 로봇 성공률은 보고되지 않았다.
+3.1절에서 다룬 DROID의 경우 학습 중 action token prediction accuracy가 계속 낮았다. 저자들은 DROID의 다양성을 충분히 학습하려면 더 높은 혼합 비중이나 더 큰 모델이 필요할 수 있다고 보았다. 저자들은 최종 모델의 성능을 고려해 처음에 10%로 포함했던 DROID를 마지막 1/3의 학습에서 제외하고 그 비중을 나머지 데이터셋에 재분배하였다. 부록 A의 Table 3은 DROID를 제외하기 전의 혼합 비율을 보여 준다. DROID를 끝까지 유지한 경우와 비교한 최종 로봇 성공률은 보고되지 않았다.
 
 3.3.3절의 해상도와 learning rate는 직접 조건을 바꿔 보았다. **입력을 224 × 224에서 384 × 384로 높여도 관찰된 성능 차이가 없고 학습 시간이 약 3배로 늘어났으며, 비교한 learning rate 중에서는 2 × 10⁻⁵로 고정한 경우가 가장 좋았다. Warmup을 적용한 추가적인 이점도 관찰되지 않았다.** 한편 학습 중 action token accuracy가 95%를 넘어설 때까지 로봇 성능이 계속 향상되었다는 결과는 학습 과정에서 관찰한 경향이다.
 
@@ -1053,7 +1067,7 @@ OpenVLA는 standard next-token prediction objective로 학습된다. 3.2.2절에
 
 즉, **동일한 시점의 action을 구성하는 7개 성분 사이에 시간적인 선후 관계가 정해져 있지 않다는 것과, 각 성분의 값이 서로 독립적이라는 것은 별개의 이야기이다.**
 
-그러면, 꼭 autoregressive manner 로 7개 action token 들을 예측하지 않아도 되지 않나? 적어도 $\Delta X$ 안의 x, y, z 이동값들은 서로 따로 병렬화해서 한번에 동시에 생성하거나, robot action 을 예측하는 시점을 묶어서 처리하는 편이 더 좋지 않을까?
+그러면, 꼭 autoregressive manner 로 7개 action token 들을 예측하지 않아도 되지 않나? 적어도 $\Delta x$ 안의 x, y, z 이동값들은 병렬로 한 번에 생성하거나, robot action 을 예측하는 시점을 묶어서 처리하는 편이 더 좋지 않을까?
 
 여기서 두 가지를 구분해 보자. 앞에서 이야기한 것처럼 한 시점의 x, y, z 이동량을 한 번에 예측하는 것은 **같은 시점의 여러 성분을 병렬로 생성하는 방법(parallel decoding)이다**. 반면, 컵을 향해 이동하는 동안 앞으로 여러 시점에 걸쳐 수행할 action을 한 번에 예측하는 것을 **action chunking**이라고 한다. 두 방법을 함께 적용할 수도 있다.
 
@@ -1083,11 +1097,11 @@ Table 10에서 측정한 값은 **로봇이 주어진 task를 얼마나 잘 수�
 
 앞의 예시로 돌아가서, 카메라 앞에 놓인 컵을 앞뒤로 움직이지 않고 오른쪽으로만 조금 옮겼다고 하자. 그러면 깊이는 그대로이지만 image 상에서 컵의 중심 좌표는 달라진다. **Vision encoder를 FT했을 때 컵의 중심 좌표를 더 정확하게 읽어 낼 수 있게 되었는지, 로봇이 컵을 집을 때 그 정보를 활용하는지**는 두 실험에서 확인한 깊이 예측 결과만으로는 알 수 없다.
 
-##### 7.3 OpenVLA의 out-of-the box 성능이 높은 이유
+##### 7.3 OpenVLA의 out-of-the-box 성능은 어디에서 비롯되는가?
 
-**OpenVLA가 WidowX 와 Google robot 에서 높은 out-of-the-box 성능을 보인 이유는, 정말 다양한 embodiment 에 걸쳐 일반화 가능한 representation 을 학습했기 때문인가? 아니면 단순히 evaluation 에 사용한 dataset들이, Training data 에서 높은 비중을 차지하고 있기 때문**인가? 
+OpenVLA가 WidowX와 Google Robot에서 높은 out-of-the-box 성능을 보인 데에는 **해당 로봇의 시연을 자주 접한 것과, 다른 로봇의 시연을 함께 학습한 것이 각각 얼마나 기여했을까?**
 
-5.1.1절에서 살펴본 것처럼, OpenVLA는 평가에 사용한 두 종류의 로봇으로 수집한 demonstration을 학습 과정에서 이미 접했다. 원 논문의 Table 3에서 BridgeData V2와 Fractal의 혼합 비중은 각각 13.3%, 12.7%이다.
+5.1.1절에서 살펴본 것처럼, OpenVLA는 평가에 사용한 두 종류의 로봇으로 수집한 demonstration을 학습 과정에서 이미 접했다. 원 논문의 Table 3에 제시된 DROID 제외 전의 비율을 보면, BridgeData V2와 Fractal의 혼합 비중은 각각 13.3%, 12.7%이다.
 
 그러면 WidowX에서의 성능만을 높이고 싶다면, 아예 BridgeData V2의 비중을 100%로 두고 학습시키는 편이 더 좋지 않을까?
 
@@ -1145,6 +1159,8 @@ Fig. 8에서 비교한 두 경우를 살펴보자. 한쪽은 mini-batch의 나�
 
 어떤 task를 제외하였을까? 5.2절에서 LIBERO-Spatial의 예시로 ‘쿠키 상자 옆의 검은 그릇을 접시 위에 올려라’라는 task를 살펴보았다. 후속 논문의 부록 H.1을 보면, 쿠키 상자 **위**에 있는 검은 그릇을 접시 위에 올리는 task는 순차 학습에 사용하였고, 쿠키 상자 **옆**에 있는 검은 그릇을 접시 위에 올리는 task는 평가용으로 남겨 두었다.
 
-Table 3의 ZS와 ΔZS를 이용해 순차 학습을 시작하기 전의 평균 성공률을 구해 보면 51.5%이다. 학습용 5개 task를 supervised FT로 차례대로 학습시킨 뒤에는 1.1%까지 낮아졌고, online RL로 학습시킨 뒤에는 57.1%였다. 즉, **같은 모델에 LoRA를 적용하더라도 어떤 방식으로 학습시키는지에 따라 기존 task의 성능을 얼마나 유지할 수 있는지가 달라졌다.**
+Table 3의 ZS와 ΔZS를 이용해 순차 학습을 시작하기 전의 평균 성공률을 구해 보면 51.5%이다. 학습용 5개 task를 supervised FT로 차례대로 학습시킨 뒤에는 1.1%까지 낮아졌고, online RL로 학습시킨 뒤에는 57.1%였다. 같은 모델에 LoRA를 적용하더라도 어떤 방식으로 학습시키는지에 따라 결과가 달라졌다.
+
+여기서 한 가지 구분해 보자. 앞서 살펴본 ZS는 **다른 task를 차례로 학습하는 동안, 따로 남겨 둔 5개 task에서의 성능이 얼마나 유지되었는지**를 보여 준다. 그러면 순차 학습에서 가장 먼저 배운 task도 마지막까지 잘 수행하였을까? 이를 확인하려면 첫 번째 task를 학습한 직후와 마지막 task까지 학습한 뒤에 첫 번째 task의 성공률을 비교해야 한다.
 
 다만 여기서는 동일한 로봇으로 여러 task를 수행하였다. Franka의 시연으로 FT한 뒤에도 WidowX가 지시한 색의 컵을 집어 접시 위에 올릴 수 있는지, 특히 여러 로봇의 시연을 함께 학습해서 얻었던 이점까지 유지되는지는 별도로 확인해야 한다.
