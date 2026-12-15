@@ -937,6 +937,8 @@ Table 9의 5.0%p는 **BridgeData V2만 학습한 두 모델을 WidowX의 8개 ta
 
 5.2.1절에서 Diffusion Policy는 한 번에 여러 시점의 action을 예측한다고 하였다. 이처럼 **action chunking을 적용하면 매번 모델의 추론이 끝날 때까지 기다리지 않고, 미리 예측한 action을 차례로 전달할 수 있다. 저자들은 보다 정교한 양팔 조작 task까지 다루기 위해 action chunking을 적용하거나, speculative decoding 등을 이용해 token 생성 속도를 높이는 방안을 제시**하였다.
 
+여기서 **speculative decoding**은 작은 모델이 먼저 제안한 여러 개의 token을 큰 모델이 한 번의 forward pass에서 병렬로 검증하는 방법이다. 4.2절의 greedy decoding을 예로 들어 보자. 작은 모델이 제안한 3개의 action token 중 앞의 2개만 OpenVLA의 예측과 일치한다면, 앞의 2개는 그대로 사용하고 세 번째는 OpenVLA가 예측한 token으로 바꾼다. 이 경우 **OpenVLA의 한 번의 forward pass로 3개의 action token을 확정할 수 있다.** 앞서 언급한 6 Hz는 이 방법을 적용하지 않고 측정한 값이다.
+
 ###### 6.1.3 기존 policy보다 성공률이 높으면, 같은 task를 반복해서 맡겨도 될까?
 
 5.1.2절에서 WidowX의 17개 task에 대한 평균 성공률은 RT-2-X가 50.6%, OpenVLA가 70.6%였다. 두 모델을 비교하면 OpenVLA가 20.0%p 앞선다. 그런데 내가 로봇에게 반복해서 시키고 싶은 일이 흰색 테이프를 집어 드는 것이라면 어떨까?
