@@ -41,7 +41,7 @@ WidowX와 Google Robot에서 추가 FT 없이(out-of-the-box) 29개 task를 평�
 
 ![](./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.33.55.png)
 
-Franka-Tabletop의 두 task에서는 최종 모델의 DINOv2와 SigLIP 중 **SigLIP만을 vision encoder로 사용한 OpenVLA 변형 모델**을 평가하였다. 이 실험에서 **LoRA(rank 32)**를 적용한 경우, **Full-FT 대비 약 1.4%의 parameter만 학습하고도 비슷한 평균 성공률**을 얻었다.
+Franka-Tabletop의 두 task에서는 최종 모델의 DINOv2와 SigLIP 중 **SigLIP만을 vision encoder로 사용한 OpenVLA 변형 모델**을 평가하였다. 이 실험에서 **LoRA**(rank 32)를 적용한 경우, **Full-FT 대비 약 1.4%의 parameter만 학습하고도 비슷한 평균 성공률**을 얻었다.
 
 그러면 실제로 어느 정도의 GPU가 필요할까? 학습에 필요한 GPU 메모리가 163.3 GB에서 59.7 GB로 줄어, **A100 한 장으로도 새로운 task에 맞춰 모델을 FT할 수 있었다.**
 
