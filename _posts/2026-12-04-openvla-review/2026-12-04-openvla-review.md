@@ -29,7 +29,7 @@ OpenVLA는 사전학습된 Prismatic VLM을 Open X-Embodiment의 실제 로봇 �
 
 핵심은 **로봇의 행동 예측을 next-token prediction으로 풀었다는 점**이다. 한 시점의 7D action을 각 성분당 하나씩, 총 7개의 action token으로 표현한다.
 
-현재 image와 자연어 instruction이 주어지면, OpenVLA는 7개의 token을 하나씩 autoregressive하게 예측한다. 이렇게 생성한 7개의 token을 다시 행동값으로 변환하면 **로봇이 지금 수행할 하나의 action**을 얻을 수 있다.
+**현재 image와 자연어 instruction이 주어지면, OpenVLA는 7개의 token을 하나씩 autoregressive하게 예측**한다. 이렇게 생성한 7개의 token을 다시 행동값으로 변환하면 **로봇이 지금 수행할 하나의 action**을 얻을 수 있다.
 
 <figure class="notes-figure-left" style="width: 64%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2013.27.52.png" alt=""><figcaption>(left) WidowX evaluation results</figcaption></figure>
 
@@ -178,7 +178,7 @@ Fig.2 에는 나와 있지 않으며, Training data에 있는 실제 로봇 행�
 
 원 논문에서는 각 성분의 값을 256개 구간으로 이산화한다고 설명한다. 공식 구현에서는 정규화한 성분값마다 1부터 256까지의 번호 중 하나를 부여한다.
 
-이 번호를 $k$라고 하면, **Llama tokenizer의 vocabulary 크기인 32000에서 $k$를 뺀 값**을 action token ID로 사용한다.
+이 번호를 $k$라고 하면, **Llama tokenizer의 vocabulary 크기인 32000에서** $k$**를 뺀 값**을 action token ID로 사용한다.
 
 $\text{action token ID} = 32000-k, \qquad k\in\lbrace 1,\ldots,256\rbrace$
 
