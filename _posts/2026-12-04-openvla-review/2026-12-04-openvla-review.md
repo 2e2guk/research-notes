@@ -44,7 +44,7 @@ OpenVLA는 학습된 모델 가중치와 코드베이스를 공개하고, 논문
 
 다만, OpenVLA는 기존 pretrained model을 기반으로 만들어진 모델이며, **그 위에서 OpenVLA를 학습하고 활용하는 데 필요한 자료를 공개한다.**
 
-#### **2. Problem #2**
+#### **1.2 Problem #2**
 
 사전학습된 VLA를 새로운 로봇, 환경, 작업에 적용할 때에는 추가적인 adapt가 필요할 수 있다. 이러한 경우, 목표 환경의 로봇 시연 데이터를 이용해 모델을 FT(Fine-Tuning)하고, 실제 하드웨어(로봇)에서 실행할 수 있도록 준비해야 한다.
 
@@ -652,9 +652,9 @@ OpenVLA는 **먼저 Prismatic VLM을 OpenX로 학습한다. 이후 이렇게 학
 | OpenVLA (scratch) | 43.4% | 21.7% | 35.2% |
 | OpenVLA FT | 67.2% | 58.3% | 63.8% |
 
-<figure class="notes-figure-left" style="width: 68%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.59.58.png" alt=""><figcaption>(Fig 5). adapting to new robot setups(OpenVLA-sctatch vs OpenVLA)</figcaption></figure>
+<figure class="notes-figure-left" style="width: 68%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2010.59.58.png" alt=""><figcaption>(Fig. 5) Adapting to new robot setups (OpenVLA (scratch) vs. OpenVLA)</figcaption></figure>
 
-<figure class="notes-figure-right" style="width: 32%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2011.01.43.png" alt=""><figcaption>(Table 5). Detailed data-efficient adaptation experiment results</figcaption></figure>
+<figure class="notes-figure-right" style="width: 32%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2011.01.43.png" alt=""><figcaption>(Table 7, 8) 위는 새로운 robot setup과 task에 대한 adaptation 결과이고, 아래는 5.3절에서 살펴볼 FT 방법별 실험 결과이다.</figcaption></figure>
 
 <figure class="notes-figure-left" style="width: 47%"><img src="./images/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7%202026-12-15%2011.08.42.png" alt=""><figcaption>(Fig 10 partial). Franka-Tabletop FT tasks. 지칭하는 대상이 명확하고 하나인, Narrow Single-instruction tasks(위쪽) 과, 지칭하는 대상이 여러 개인 Diverse Multi-instruction tasks(아래쪽) 두 가지 task 가 있다.</figcaption></figure>
 
@@ -682,6 +682,8 @@ $$
 
 여기서 말하는 **데이터 효율성**의 범위도 짚고 넘어가자. 이 실험은 목표 task별로 확보한 시연이 적을 때 어떤 방법이 더 좋은 성능을 내는지 보여 준다. 냄비 세우기에는 10개, 물체를 접시에 올리기에는 150개의 시연을 사용하였다. 서로 다른 task이므로 이 결과만으로 동일한 성공률에 도달하기 위해 필요한 시연 수가 몇 배 줄었는지까지 구할 수는 없다.
 
+###### 5.2.3 실제 로봇의 시연으로 학습한 OpenVLA를 simulation의 시연으로 FT하면 어떨까?
+
 부록 E에서는 LIBERO benchmark를 이용해 이 질문을 다룬다. 5.1.1절에서 WidowX는 로봇팔의 이름이고, BridgeData V2는 이 로봇팔로 수집한 demonstration을 모은 dataset이라고 했다. 그러면 LIBERO는 어느 쪽에 해당할까?
 
 LIBERO에서는 simulation에 구현된 Franka Panda 로봇팔을 사용한다. 각 task에 대해 사람이 이 로봇팔을 조작한 demonstration과 함께, 학습한 policy를 실행해 볼 수 있는 환경과 초기 상태, task의 성공 여부를 판단하는 기준까지 제공한다.
@@ -700,6 +702,28 @@ LIBERO에서는 관련된 task들을 하나의 task suite로 묶는다. LIBERO�
 | Long (LIBERO-10) | 여러 동작을 조합해야 하는 복합적인 목표 | 레인지를 켜고 그 위에 모카포트를 올려라. |
 
 LIBERO를 처음 제안한 논문에서는 여러 task를 순차적으로 학습할 때 이전에 학습한 지식을 얼마나 잘 활용하고 유지하는지 연구하였다. 이번 실험에서 확인하고자 하는 것은 **실제 로봇의 시연으로 학습한 OpenVLA를 각 suite의 시연으로 추가 FT했을 때, simulation에서 해당 task들을 얼마나 잘 수행하는가**이다.
+
+각 suite에는 10개의 task가 있고, task마다 50개씩 시연이 제공된다. 저자들은 로봇팔이 거의 움직이지 않고 gripper의 상태도 변하지 않는 action을 제거하였다. 또한 시연을 simulation에서 다시 실행해 보았을 때 task를 완수하지 못한 경우에는 해당 시연을 학습에서 제외하였다.
+
+그러면 하나의 OpenVLA를 40개 task의 시연으로 한꺼번에 FT한 것일까?
+
+저자들은 **각 suite마다 모델을 따로 학습**하였다. 예를 들어, 아래 표의 Spatial과 Object에서 사용한 OpenVLA는 같은 checkpoint에서 출발하였지만, 각각 Spatial의 시연과 Object의 시연으로 FT한 모델이다. 이때 OpenVLA에는 5.3절에서 살펴볼 LoRA를 rank 32로 적용하였다.
+
+각 suite에서 세 방법 모두 동일한 시연과 고정된 외부 카메라의 image를 사용하였다. 각 방법을 suite별로 3개의 random seed에서 500회씩, 총 1,500회 평가하였다. 원 논문 부록 E.2의 Table 12에서 평균 성공률만 정리하면 다음과 같다.
+
+| Task suite | Diffusion Policy | Octo FT | OpenVLA FT |
+| --- | --- | --- | --- |
+| Spatial | 78.3% | 78.9% | 84.7% |
+| Object | 92.5% | 85.7% | 88.4% |
+| Goal | 68.3% | 84.6% | 79.2% |
+| Long | 50.5% | 51.1% | 53.7% |
+| 평균 | 72.4% | 75.1% | 76.5% |
+
+네 개 suite의 평균 성공률을 보면 OpenVLA가 76.5%로 가장 높았다. 그런데 각 suite에서도 모두 가장 높은 성공률을 기록하였을까?
+
+Spatial과 Long에서는 OpenVLA가 가장 높았지만, Object에서는 Diffusion Policy가, Goal에서는 Octo를 FT한 모델이 가장 높았다. 예를 들어, 앞서 우유를 집어 바구니에 넣는 task가 포함된 Object에서는 Diffusion Policy가 92.5%, OpenVLA가 88.4%였다. 이때 88.4%는 Object에 속한 10개 task를 함께 평가한 결과이다.
+
+즉, **실제 로봇의 시연으로 학습한 OpenVLA를 각 suite의 시연으로 추가 FT하였을 때, simulation에서도 주어진 task들을 수행할 수 있었다.** 그렇다면 5.1절의 out-of-the-box 평가처럼 추가 FT 없이 바로 OpenVLA를 실행해도 76.5%의 성공률을 얻을 수 있을까? Table 12에서는 추가 FT를 마친 모델을 평가하였으므로, 이 결과만으로는 알 수 없다.
 
 ##### 5.3 모델의 일부 parameter만 학습해도 성능을 유지할 수 있는가?
 
@@ -740,11 +764,13 @@ Franka-Tabletop에서 당근을 그릇에 넣는 task와 지시한 물체를 접
 
 LoRA는 rank를 32에서 64로 늘리면 학습하는 parameter 수가 2배가 되지만, 두 설정의 평균 성공률은 68.2%로 같았다. 저자들은 이 결과를 바탕으로 **rank 32를 기본값으로 권장**하였다.
 
-여기서 1절에서 언급한 1.4%는 97.6M을 7,188.1M으로 나눈 값이다. 학습에 필요한 VRAM은 163.3 GB에서 59.7 GB로 줄어 Full FT의 약 36.6% 수준이다. 저자들은 LoRA로 A100 한 장에서 10\~15시간 안에 FT할 수 있었고, 계산 자원 사용량이 약 1/8로 감소했다고 보고하였다. **학습 parameter 수, GPU 메모리, 학습에 걸린 시간이 각각 같은 비율로 감소하는 것은 아니다.**
+그러면 LoRA(rank 32)를 적용하였을 때 Full FT와 비교하여 성공률은 얼마나 달라졌을까? LoRA를 적용하였을 때 학습한 parameter 수는 97.6M으로, 1절에서 언급한 것처럼 Full FT의 7,188.1M에 비해 약 1.4% 수준이다. 그런데 두 task에서의 평균 성공률은 Full FT가 69.7%, LoRA가 68.2%로, **두 방법의 차이는 1.5%p에 그쳤다.**
+
+학습에 필요한 VRAM은 163.3 GB에서 59.7 GB로 줄어 Full FT의 약 36.6% 수준이다. 저자들은 LoRA로 A100 한 장에서 10\~15시간 안에 FT할 수 있었고, 계산 자원 사용량이 약 1/8로 감소했다고 보고하였다. **학습 parameter 수, GPU 메모리, 학습에 걸린 시간이 각각 같은 비율로 감소하는 것은 아니다.**
 
 ##### 5.4 추론에 필요한 GPU 메모리를 줄여도 실제 로봇은 잘 동작할까?
 
-###### 5.4.1 8-bit보다 4-bit에서 성공률이 더 높았던 이유는 무엇일까?
+###### 5.4.1 Weight precision에 따라, 추론 메모리와 성공률은 어떻게 달라지는가?
 
 이제 OpenVLA를 실제 로봇에서 실행한다고 하자. 이때 가중치 하나를 표현하는 데 사용하는 bit 수를 줄이면 GPU 메모리를 절약할 수 있다. 그런데 수치의 정밀도가 낮아지면 예측한 action도 부정확해지지 않을까?
 
@@ -820,6 +846,8 @@ Blocking control을 적용하자 int8에서 관찰되었던 성능 저하가 사
 
 따라서 **BridgeData V2만 학습한 조건에서 dual encoder의 평균 점수가 더 높았다**고 정리할 수 있다. 
 
+다만 **DINOv2와 SigLIP을 함께 사용했을 때 성능이 향상되었다는 사실만으로, 두 encoder가 서로 부족한 정보를 보완하였기 때문에 성능이 향상되었다고 결론 내릴 수 있을까?** 이를 확인하기 위해서는 각각의 vision encoder가 어떤 정보를 표현하고 있으며, 두 representation을 결합하였을 때 이러한 정보가 실제 action 예측에 어떻게 활용되는지도 살펴보아야 한다.
+
 그러면 처음부터 왜 Prismatic VLM을 선택하였을까? 원 논문 3.4절에서 저자들은 BridgeData V2로 사전 실험을 진행하였다. 물체가 하나일 때에는 IDEFICS-1과 LLaVA의 성능이 비슷했지만, 여러 물체 중 지시한 물체를 조작하는 5개 task에서는 LLaVA가 평균 35%p 높았다. 
 
 Prismatic VLM을 사용했을 때는 단일 물체와 다중 물체 조건에서 모두 LLaVA보다 약 10%p 높은 성능을 얻었다.
@@ -862,6 +890,21 @@ BridgeData V2의 원본 시연에는 **첫 시점마다 모든 성분이 0인 ac
 
 마지막으로 2절의 action token 표현과 4.2절의 생성 방법을 생각해 보자. 이 논문에서는 256개 token ID를 재사용하는 방법과 vocabulary를 확장하는 방법, 또는 같은 시점의 7개 성분을 순차적으로 생성하는 방법과 병렬로 생성하는 방법을 각각 비교하지는 않았다. 5.2절에서 Diffusion Policy의 입력과 출력을 함께 바꾼 결과만으로도, 7개 성분을 병렬로 생성했을 때 어떤 차이가 날지는 알 수 없다.
 
+그러면 5.5절을 시작하면서 제기했던 질문으로 돌아가 보자. OpenVLA의 어떤 설계가 성능 향상에 기여했을까?
+
+| 설계 선택 | 실험에서 확인한 내용 | 이 결과만으로 알 수 없는 부분 |
+| --- | --- | --- |
+| OpenX mixture 사용 | WidowX의 8개 task에서 BridgeData V2만 학습한 경우 45.6%, OpenX로 학습한 경우 76.3% | 시연 수와 데이터의 다양성이 각각 얼마나 기여했는가? |
+| DINOv2와 SigLIP을 함께 사용 | BridgeData V2만 학습한 조건에서 SigLIP 단독 대비 평균 5.0%p 향상 | 두 encoder가 서로 어떤 정보를 보완하였는가? |
+| Vision encoder FT | Table 10에서 두 조건을 모두 평가한 항목의 성공률이 46.7%에서 80.0%로 향상 | 물체의 위치를 더 정밀하게 표현하게 되었는가? |
+| 시연의 첫 번째 action 제거 | BridgeData V2에서 로봇이 움직이지 않는 현상이 완화됨 | 이 전처리만으로 성공률이 몇 %p 향상되었는가? |
+| Autoregressive decoding | 7개 action token을 순차적으로 생성하여 실제 로봇을 제어함 | 같은 시점의 7개 성분을 병렬로 생성하면 어떤 차이가 발생하는가? |
+| 학습 후반에 DROID 제외 | DROID의 action token prediction accuracy가 계속 낮아 마지막 1/3의 학습에서 제외함 | DROID를 끝까지 포함했을 때와 비교하면 성공률이 얼마나 달라지는가? |
+
+여기서 한 가지 주의해야 할 점이 있다. 5.1.2절에서 WidowX의 17개 task에 대해 OpenVLA와 RT-2-X의 성공률 차이가 20.0%p라고 하였다. 그러면 이 중 5.0%p는 DINOv2를 추가했기 때문이라고 볼 수 있을까?
+
+Table 9의 5.0%p는 **BridgeData V2만 학습한 두 모델을 WidowX의 8개 task에서 비교**하여 얻은 값이다. 비교한 모델과 학습 데이터, 평가한 task가 다르므로, 이 값을 이용해 RT-2-X와의 성능 차이 중 얼마가 DINOv2를 추가한 데서 비롯되었는지 구할 수는 없다.
+
 정리하면, OpenVLA는 공개된 하나의 policy를 두 종류의 로봇에서 추가 FT 없이 사용할 수 있었고, 목표 환경의 시연을 확보한 경우 새로운 task에 맞춰 학습할 수 있었다. 특히 여러 물체 중 지시에 맞는 대상을 골라야 하는 상황에서 사전학습의 이점이 두드러졌다. 반면 정교한 동작이 필요한 일부 task에서는 다른 policy가 더 좋은 성능을 보였고, 같은 모델을 사용하더라도 추론 속도와 제어 방식에 따라 실제 수행 결과가 달라졌다.
 
 ### 6. Limitations
@@ -870,17 +913,31 @@ BridgeData V2의 원본 시연에는 **첫 시점마다 모든 성분이 0인 ac
 
 ##### 7.1 꼭 Autoregressive next-token generation 을 사용해야 하는가?
 
-OpenVLA 는 standard Next-token prediction objective 로 학습되며, Autoregressive 하게, 그리고 teacher forcing을 적용해 next token prediction 을 진행한다. 그런데, 7개 action token 들 간에는 어떠한 시간적 상관관계도 없으며, 그렇다고 상관관계가 아예 없는 것도 아니다. 
+OpenVLA는 standard next-token prediction objective로 학습된다. 3.2.2절에서 살펴보았듯이, 학습 시에는 teacher forcing을 적용하고, inference 시에는 앞서 예측한 action token을 이용해 다음 action token을 autoregressive하게 생성한다.
+
+언어는 어순이라는 특성이 있으니까 autoregressive 방식으로 다음 단어를 예측하는 것이 자연스럽다. 그런데 7D robot action은 동일한 시점에 수행되는 하나의 행동을 구성하는 값들인데, 굳이 autoregressive한 방식으로 예측해야 하는가?
+
+예를 들어, 로봇의 end-effector가 컵을 향해 대각선으로 이동해야 한다고 하자. 이때 x축 방향으로 먼저 이동한 뒤 y축 방향으로 이동해야 하는 것은 아니다. 그렇다고 두 이동량이 서로 독립적인 값인 것도 아니다. 컵이 어디에 있느냐에 따라 x축과 y축 방향으로 각각 얼마나 이동해야 하는지가 함께 달라진다.
+
+즉, **동일한 시점의 action을 구성하는 7개 성분 사이에 시간적인 선후 관계가 정해져 있지 않다는 것과, 각 성분의 값이 서로 독립적이라는 것은 별개의 이야기이다.**
 
 그러면, 꼭 autoregressive manner 로 7개 action token 들을 예측하지 않아도 되지 않나? 적어도 $\Delta X$ 안의 x, y, z 이동값들은 서로 따로 병렬화해서 한번에 동시에 생성하거나, robot action 을 예측하는 시점을 묶어서 처리하는 편이 더 좋지 않을까?
 
-언어는 어순이라는 특성이 있으니까 autoregressive 방식으로 다음 단어를 예측하는 것이 자연스럽지만, 근데 7D robot action은 동일한 시점에 수행되는 하나의 행동을 구성하는 값들인데, 굳이 autoregressive 한 방식으로 예측 해야 하는가?
+여기서 두 가지를 구분해 보자. 앞에서 이야기한 것처럼 한 시점의 x, y, z 이동량을 한 번에 예측하는 것은 **같은 시점의 여러 성분을 병렬로 생성하는 방법(parallel decoding)이다**. 반면, 컵을 향해 이동하는 동안 앞으로 여러 시점에 걸쳐 수행할 action을 한 번에 예측하는 것을 **action chunking**이라고 한다. 두 방법을 함께 적용할 수도 있다.
 
-##### 7.2 ddd
+그러면 이러한 성분 간의 관계를 반영하기 위해, inference 시 반드시 앞서 예측한 성분의 값을 다음 성분을 예측할 때 입력으로 사용해야 할까? 5.5.5절에서 살펴보았듯이, 원 논문에서는 동일한 시점의 7개 action token을 순차적으로 생성하는 경우와 병렬로 생성하는 경우를 같은 조건에서 비교하지 않았다. 따라서 **원 논문의 실험 결과만으로는 autoregressive next-token generation이 꼭 필요한지 알 수 없다.**
+
+##### 7.2 Vision encoder 를 FT하면 물체의 위치를 더 정밀하게 표현할 수 있는가?
+
+5.5.3절에서 vision encoder를 함께 FT하였을 때 로봇의 task success rate가 높아지는 것을 확인하였다. 그런데 3.3.2절의 예시로 돌아가 보자. 로봇이 이전보다 컵을 더 잘 집게 되었다는 사실만으로, image 상에서 컵의 위치를 더 정확하게 파악하게 되었다고 볼 수 있을까?
 
 Vision encoder를 FT하면 실제로 fine-grained spatial information을 더 잘 표현하게 되는가? 그렇다면 vision encoder의 어느 layer에서, 어떤 형태의 spatial representation이 변화하는가?
 
-###### 7.3 OpenVLA의 out-of-the box 성능이 높은 이유
+Table 10에서 측정한 값은 **로봇이 주어진 task를 얼마나 잘 수행하였는가**이다. FT 전후에 동일한 image를 입력했을 때, vision encoder의 각 layer에서 얻은 representation으로부터 컵의 위치를 얼마나 정확하게 추정할 수 있는지는 측정하지 않았다. 따라서 이 결과만으로는 물체의 위치를 더 정밀하게 표현하게 되었는지, 어느 layer에서 이러한 변화가 발생하였는지 알 수 없다.
+
+그러면 컵의 위치만 조금씩 바꾸어 가며 촬영한 image들을 FT 전후의 vision encoder에 각각 입력해 보면 어떨까? FT 전후의 모델 모두 vision encoder의 가중치를 고정한 채, 각 layer의 출력으로부터 컵의 중심 좌표를 예측하는 linear layer만 따로 학습시킨다. 이후 학습에 사용하지 않은 동일한 image들에 대해 좌표 예측 오차를 비교하면, **어느 layer에서 컵의 위치 정보를 더 정확하게 읽어 낼 수 있게 되었는지** 살펴볼 수 있을 것이다. 이때 위치 예측 오차가 줄었다면, 실제로 OpenVLA가 컵을 집을 때에도 그 정보를 활용하고 있는지는 다시 확인해 보아야 한다.
+
+##### 7.3 OpenVLA의 out-of-the box 성능이 높은 이유
 
 OpenVLA가 WidowX 와 Google robot 에서 높은 out-of-the-box 성능을 보인 이유는, 정말 다양한 embodiment 에 걸쳐 일반화 가능한 representation 을 학습했기 때문인가? 아니면 단순히 evaluation 에 사용한 dataset들이, Training data 에서 높은 비중을 차지하고 있기 때문인가? 
 
