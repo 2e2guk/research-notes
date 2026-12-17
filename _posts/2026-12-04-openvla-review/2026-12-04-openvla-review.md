@@ -1,5 +1,5 @@
 ---
-title: OpenVLA
+title: 'OpenVLA: An Open-Source Vision-Language-Action Model'
 slug: openvla-review
 description: OpenVLA는 open-source VLM을 기반으로 Open X-Embodiment의 실제 로봇 시연 97만 건으로 학습한 generalist robot manipulation policy이다. 데이터와 parameter를 효율적으로 활용하여 다양한 robot embodiment와 task에 적응시킬 수 있으며, generalist manipulation에서 기존 closed/open-source model과 비교해 강력한 성능을 보여 준다.
 date: 2026-12-10
